@@ -10,11 +10,12 @@ type AmountProps = Omit<InputProps, 'onChange' | 'value' | 'type'> & {
   onAmount: (amount: number) => void
   kind?: 'money' | 'weight'
   maximum?: number
+  showZero?: boolean
 }
 
 // Keep the expression editable locally. Only validated numeric values enter
 // the portfolio. An invalid draft explicitly excludes its previous amount.
-export function AmountInput({ id, value, onAmount, kind, maximum, onBlur, ...props }: AmountProps) {
+export function AmountInput({ id, value, onAmount, kind, maximum, showZero, onBlur, ...props }: AmountProps) {
   const [draft, setDraft] = useState<string>()
   const [message, setMessage] = useState('')
   const reset = useCallback(() => { setDraft(undefined); setMessage('') }, [])
@@ -35,7 +36,7 @@ export function AmountInput({ id, value, onAmount, kind, maximum, onBlur, ...pro
   return (
     <>
       <Input {...props} id={id} type="text" inputMode="decimal"
-        value={draft ?? (value ? String(value) : '')}
+        value={draft ?? (value || showZero ? String(value) : '')}
         error={message || props.error}
         aria-invalid={Boolean(message || props.error)}
         aria-describedby={message ? id + '-validation' : props['aria-describedby']}

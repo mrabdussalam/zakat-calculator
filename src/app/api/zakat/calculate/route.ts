@@ -18,6 +18,18 @@ function flag(value: unknown = false) {
   return value
 }
 
+function rate(value: unknown, fallback: number) {
+  const percent = amount(value === undefined ? fallback : value)
+  if (percent > 100) throw new Error('Invalid percentage')
+  return percent
+}
+
+function silverPurity(value: unknown = 100) {
+  const percent = amount(value)
+  if (percent <= 0 || percent > 100) throw new Error('Invalid silver purity')
+  return percent
+}
+
 function purity(value: unknown = '24K'): GoldPurity {
   if (typeof value !== 'string' || !Object.hasOwn(GOLD_PURITY, value)) throw new Error('Invalid gold purity')
   return value as GoldPurity
@@ -59,6 +71,9 @@ function readPortfolio(body: unknown): Portfolio {
     metalsValues: {
       gold_regular: n('gold_regular'), gold_occasional: n('gold_occasional'), gold_investment: n('gold_investment'),
       silver_regular: n('silver_regular'), silver_occasional: n('silver_occasional'), silver_investment: n('silver_investment'),
+      silver_regular_purity: silverPurity(values.silver_regular_purity),
+      silver_occasional_purity: silverPurity(values.silver_occasional_purity),
+      silver_investment_purity: silverPurity(values.silver_investment_purity),
       gold_regular_purity: purity(values.gold_regular_purity),
       gold_occasional_purity: purity(values.gold_occasional_purity),
       gold_investment_purity: purity(values.gold_investment_purity)
@@ -71,6 +86,10 @@ function readPortfolio(body: unknown): Portfolio {
     },
     cryptoValues: { coins: [], total_value: cryptoValue },
     retirement: {
+      tax_rate: rate(values.tax_rate, 20), penalty_rate: rate(values.penalty_rate, 10),
+      include_restricted: flag(values.include_restricted),
+      restricted_tax_rate: rate(values.restricted_tax_rate, 20),
+      restricted_penalty_rate: rate(values.restricted_penalty_rate, 10),
       traditional_401k: n('traditional_401k'), traditional_ira: n('traditional_ira'),
       roth_401k: n('roth_401k'), roth_ira: n('roth_ira'), pension: n('pension'), other_retirement: n('other_retirement')
     },

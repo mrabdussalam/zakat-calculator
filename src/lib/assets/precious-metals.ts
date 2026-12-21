@@ -11,7 +11,7 @@ const labels = {
 export function metalBreakdown(
   values: Partial<MetalsValues>, prices: { gold: number; silver: number }, hawlMet: boolean
 ) {
-  const items: Record<string, AssetBreakdownItem & { weight: number; purity?: GoldPurity; isExempt: boolean }> = {}
+  const items: Record<string, AssetBreakdownItem & { weight: number; purity?: GoldPurity; silverPurity?: number; isExempt: boolean }> = {}
   let goldGrams = 0
   let silverGrams = 0
   let total = 0
@@ -21,10 +21,17 @@ export function metalBreakdown(
     gold_occasional: values.gold_occasional_purity ?? '24K',
     gold_investment: values.gold_investment_purity ?? '24K'
   }
+  const silverByKey: Partial<Record<keyof typeof labels, number>> = {
+    silver_regular: values.silver_regular_purity ?? 100,
+    silver_occasional: values.silver_occasional_purity ?? 100,
+    silver_investment: values.silver_investment_purity ?? 100
+  }
   for (const key of Object.keys(labels) as Array<keyof typeof labels>) {
     const weight = values[key] ?? 0
     const purity = purityByKey[key]
-    const value = weight * (purity ? prices.gold * GOLD_PURITY[purity] : prices.silver)
+    const silverPurity = silverByKey[key]
+    const fraction = purity ? GOLD_PURITY[purity] : (silverPurity ?? 100) / 100
+    const value = weight * fraction * (purity ? prices.gold : prices.silver)
     const isExempt = key.endsWith('_regular')
     const isZakatable = hawlMet && !isExempt
     const amount = isZakatable ? value : 0
@@ -33,7 +40,7 @@ export function metalBreakdown(
     total += value
     zakatable += amount
     items[key] = {
-      value, weight, purity, isZakatable, isExempt, zakatable: amount, zakatDue: amount * ZAKAT_RATE,
+      value, weight, purity, silverPurity, isZakatable, isExempt, zakatable: amount, zakatDue: amount * ZAKAT_RATE,
       label: labels[key], tooltip: isExempt ? 'Exempt from Zakat' : labels[key]
     }
   }

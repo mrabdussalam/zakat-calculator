@@ -99,6 +99,9 @@ export interface RetirementValues extends Record<string, unknown> {
   other_retirement: number
   tax_rate?: number
   penalty_rate?: number
+  include_restricted?: boolean
+  restricted_tax_rate?: number
+  restricted_penalty_rate?: number
 }
 
 export interface ForeignCurrencyEntry {

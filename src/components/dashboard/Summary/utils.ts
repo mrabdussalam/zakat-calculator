@@ -1,5 +1,5 @@
 import { AssetBreakdown } from "./types"
-import { WeightUnit, fromGrams, WEIGHT_UNITS } from '@/lib/utils/units'
+import { WeightUnit, weightText, WEIGHT_UNITS } from '@/lib/utils/units'
 import { GoldPurity } from '@/store/modules/metals.types'
 
 type MetalsBreakdownItem = {
@@ -24,6 +24,7 @@ export function adaptMetalsBreakdown(
       value: number
       weight: number
       purity?: GoldPurity
+      silverPurity?: number
       isZakatable: boolean
       isExempt: boolean
       zakatable: number
@@ -39,17 +40,12 @@ export function adaptMetalsBreakdown(
     zakatDue: breakdown.zakatDue,
     items: Object.entries(breakdown.items).reduce<Record<string, MetalsBreakdownItem>>((acc, [key, item]) => {
       // Convert weight from grams to selected unit
-      const convertedWeight = fromGrams(item.weight, weightUnit)
-      const formattedWeight = convertedWeight.toFixed(2)
+      const formattedWeight = weightText(item.weight, weightUnit)
       const unitSymbol = WEIGHT_UNITS[weightUnit].symbol
 
-      // Include purity in the label for gold items
-      let label = '';
-      if (key.includes('gold') && item.purity) {
-        label = `${key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} (${item.purity}, ${formattedWeight}${unitSymbol})`
-      } else {
-        label = `${key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} (${formattedWeight}${unitSymbol})`
-      }
+      const purity = item.purity ?? (item.silverPurity ? `${item.silverPurity}%` : '')
+      const name = key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+      const label = `${name} (${purity ? purity + ', ' : ''}${formattedWeight}${unitSymbol})`
 
       acc[key] = {
         value: item.value,

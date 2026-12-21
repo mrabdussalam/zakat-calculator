@@ -1,7 +1,7 @@
 /**
  * Retirement Calculator - Calculates Zakat on retirement accounts
  * - Traditional accounts use their net amount after estimated taxes and penalties.
- * - Pension and Roth balances are excluded under the existing calculator rules.
+ * - Restricted funds default to deferred. Annual treatment uses the estimated net amount.
  * - Withdrawn amounts are already net.
  * - Accounts are zakatable if hawl requirement is met
  * - Applies standard 2.5% Zakat rate on zakatable amounts
@@ -9,9 +9,20 @@
 import { AssetType, AssetBreakdown, AssetBreakdownItem, ZAKAT_RATE, safeCalculate } from './types'
 import { RetirementValues } from '@/store/types'
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface RetirementPrices {
-  // No additional prices needed for retirement accounts
+export function netRetirement(balance: number, tax: number, penalty: number) {
+  return balance * Math.max(0, 100 - tax - penalty) / 100
+}
+
+function netTraditional(values: RetirementValues) {
+  const balance = safeCalculate(values.traditional_401k) + safeCalculate(values.traditional_ira)
+  // Preserve estimates for existing accounts that predate editable rates.
+  return netRetirement(balance, values.tax_rate ?? 20, values.penalty_rate ?? 10)
+}
+
+function netRestricted(values: RetirementValues) {
+  return values.include_restricted
+    ? netRetirement(safeCalculate(values.pension), values.restricted_tax_rate ?? 20, values.restricted_penalty_rate ?? 10)
+    : 0
 }
 
 export const retirement: AssetType = {
@@ -35,23 +46,7 @@ export const retirement: AssetType = {
   calculateZakatable: (values: RetirementValues, _prices: undefined, hawlMet: boolean): number => {
     if (!values || !hawlMet) return 0
 
-    // Only accessible funds (traditional accounts) and withdrawn amounts are zakatable
-    // Pension is exempt (locked funds)
-    const traditional401k = safeCalculate(values.traditional_401k)
-    const traditionalIRA = safeCalculate(values.traditional_ira)
-    const traditionalTotal = traditional401k + traditionalIRA
-
-    // Calculate net amount after tax and penalties
-    const taxRate = 0.20 // 20% tax
-    const penaltyRate = 0.10 // 10% penalty
-    const taxAmount = traditionalTotal * taxRate
-    const penaltyAmount = traditionalTotal * penaltyRate
-    const netAmount = traditionalTotal - taxAmount - penaltyAmount
-
-    // Other retirement is already net amount
-    const otherRetirement = safeCalculate(values.other_retirement)
-
-    return hawlMet ? (netAmount + otherRetirement) : 0
+    return netTraditional(values) + netRestricted(values) + safeCalculate(values.other_retirement)
   },
 
   getBreakdown: (values: RetirementValues, _prices: undefined, hawlMet: boolean): AssetBreakdown => {
@@ -81,7 +76,8 @@ export const retirement: AssetType = {
     const otherZakatable = hawlMet ? otherRetirement : 0
     const total = retirement.calculateTotal(values)
     const zakatable = retirement.calculateZakatable(values, undefined, hawlMet)
-    const netAmount = zakatable - otherZakatable
+    const netAmount = hawlMet ? netTraditional(values) : 0
+    const pensionBase = hawlMet ? netRestricted(values) : 0
     const zakatDue = zakatable * ZAKAT_RATE
     const items: Record<string, AssetBreakdownItem> = {}
 
@@ -100,15 +96,11 @@ export const retirement: AssetType = {
 
     // Always add pension, even if zero
     items.pension = {
-      value: pension,
-      isZakatable: false,
-      zakatable: 0,
-      zakatDue: 0,
-      label: 'Locked Funds',
-      tooltip: pension > 0
-        ? 'Funds are locked until retirement - Zakat is deferred'
-        : 'No locked funds added yet',
-      isExempt: true
+      value: pension, isZakatable: Boolean(hawlMet && values.include_restricted),
+      zakatable: pensionBase, zakatDue: pensionBase * ZAKAT_RATE,
+      label: 'Restricted Funds',
+      tooltip: values.include_restricted ? 'Estimated net withdrawal' : 'Payment deferred until accessible',
+      isExempt: !values.include_restricted
     }
 
     if (rothTotal) items.roth_accounts = {

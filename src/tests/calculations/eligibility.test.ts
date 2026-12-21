@@ -222,3 +222,28 @@ test('the export reports entered amounts without asserting that an entire catego
   expect(csv).toContain('Cash & Bank,Cash On Hand,7000.00,7000.00,175.00,USD')
   expect(csv).toContain('Summary,Total,7000.00,7000.00,175.00,USD')
 })
+
+test('gold and silver purity are independent of investment grade and nisab', async () => {
+  const fields = { gold_regular: 50, gold_regular_purity: '18K' as const, gold_investment: 10,
+    silver_investment: 200, silver_investment_purity: 92.5 }
+  initial.setMetalsValues(fields)
+  const { combined, metals, nisabStatus } = initial.getBreakdown()
+  expect(metals.items.gold_regular.value).toBe(3750)
+  expect(metals.items.gold_investment.value).toBe(1000)
+  expect(metals.items.silver_investment.value).toBeCloseTo(370)
+  expect(nisabStatus.nisabValue).toBeCloseTo(1224.72)
+  expect(combined.zakatDue).toBe(34.25)
+  expect((await (await post(fields)).json()).zakatDue).toBe(34.25)
+  expect((await post({ silver_regular_purity: 105 })).status).toBe(400)
+})
+
+test('editable retirement rates include zero and restricted funds stay deferred until selected', async () => {
+  const amounts = { traditional_401k: 50000, tax_rate: 15, penalty_rate: 0, pension: 10000 }
+  initial.updateRetirementValues(amounts)
+  expect(initial.getBreakdown().combined.zakatableValue).toBe(42500)
+  const annual = { ...amounts, include_restricted: true, restricted_tax_rate: 10, restricted_penalty_rate: 5 }
+  initial.updateRetirementValues(annual)
+  expect(initial.getBreakdown().combined.zakatableValue).toBe(51000)
+  expect(await (await post(annual)).json()).toMatchObject({ zakatableAmount: 51000, zakatDue: 1275 })
+  expect((await post({ tax_rate: 105 })).status).toBe(400)
+})

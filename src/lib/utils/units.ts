@@ -21,13 +21,13 @@ export const WEIGHT_UNITS: Record<WeightUnit, WeightUnitConfig> = {
     value: 'tola',
     label: 'Tola',
     symbol: 't',
-    conversionFactor: 11.664 // 1 tola = 11.664 grams
+    conversionFactor: 11.6638 // 1 tola = 11.6638 grams
   },
   ounce: {
     value: 'ounce',
     label: 'Ounces',
     symbol: 'oz',
-    conversionFactor: 31.1035 // 1 troy ounce = 31.1035 grams
+    conversionFactor: 31.1034768 // 1 troy ounce = 31.1034768 grams
   }
 }
 
@@ -67,43 +67,14 @@ export const toGrams = (value: number, fromUnit: WeightUnit): number => {
   // Handle edge cases
   if (value === 0 || isNaN(value)) return 0;
 
-  // Convert to grams and round with appropriate precision based on unit
-  const result = convertWeight(value, fromUnit, 'gram');
-
-  // Use higher precision for ounces due to their larger conversion factor
-  if (fromUnit === 'ounce') {
-    return Number(result.toFixed(6));
-  } else if (fromUnit === 'tola') {
-    return Number(result.toFixed(4));
-  } else {
-    return Number(result.toFixed(3));
-  }
+  return convertWeight(value, fromUnit, 'gram')
 }
 
-/**
- * Convert a weight from grams to a specific unit
- * @param valueInGrams The weight value in grams
- * @param toUnit The unit to convert to
- * @returns The converted weight value
- */
-export const fromGrams = (valueInGrams: number, toUnit: WeightUnit): number => {
-  // If the value is 0 or not a valid number, return 0
-  if (!valueInGrams || isNaN(valueInGrams)) return 0;
+// Keep grams as the source of truth. Only the editable display rounds formatting noise.
+export const fromGrams = (grams: number, unit: WeightUnit) => convertWeight(grams, 'gram', unit)
 
-  // Convert from grams to the target unit
-  const convertedValue = convertWeight(valueInGrams, 'gram', toUnit);
-
-  // Round to appropriate decimal places based on the unit
-  if (toUnit === 'ounce') {
-    // Ounces need more precision due to the larger conversion factor
-    return Number(convertedValue.toFixed(6));
-  } else if (toUnit === 'tola') {
-    // Tolas need medium precision
-    return Number(convertedValue.toFixed(4));
-  } else {
-    // Grams can use standard precision
-    return Number(convertedValue.toFixed(3));
-  }
+export function weightText(grams: number, unit: WeightUnit): string {
+  return fromGrams(grams, unit).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 12 })
 }
 
 /**
