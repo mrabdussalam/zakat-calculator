@@ -1,6 +1,6 @@
 'use client'
 
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import { 
@@ -25,7 +25,7 @@ const DIVIDEND_FIELDS = [
 interface DividendEarningsTabProps {
   currency: string
   inputValues: StockValues
-  onValueChange: (fieldId: keyof StockValues, event: React.ChangeEvent<HTMLInputElement>) => void
+  onValueChange: (amount: number) => void
 }
 
 export function DividendEarningsTab({ 
@@ -62,17 +62,14 @@ export function DividendEarningsTab({
               </TooltipProvider>
             </div>
             <div className="relative">
-              <div className="absolute inset-y-0 left-3 flex items-center">
+              <div className="absolute top-0 h-10 left-3 flex items-center">
                 <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
               </div>
-              <Input
+              <AmountInput
                 id={field.id}
-                type="text"
-                inputMode="decimal"
-                pattern="[\d+\-*/.() ]*"
                 className="pl-12"
-                value={String(inputValues[field.id] || '')}
-                onChange={(e) => onValueChange(field.id, e)}
+                value={Number(inputValues[field.id]) || 0}
+                onAmount={onValueChange}
                 placeholder="Enter total dividends earned"
               />
             </div>

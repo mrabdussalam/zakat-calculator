@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { ForeignCurrencyEntry } from '@/store/types'
 import { debounce } from '@/lib/utils'
-import { evaluateExpression } from '@/lib/utils'
 
 type UseForeignCurrencyProps = {
   currency: string
@@ -294,51 +293,13 @@ export function useForeignCurrency({
 
   // Handle changing an entry - simplified
   const handleForeignCurrencyChange = useCallback((index: number, field: 'amount' | 'currency', value: string) => {
-    // Don't allow changes during sync or reset operations
-    if (isSyncingRef.current || wasResetRef.current) return;
-
-    if (field === 'amount') {
-      // Validate input for math expressions
-      if (!/^[\d+\-*/.() ]*$/.test(value) && value !== '') {
-        return; // Ignore invalid characters
-      }
-    }
-
-    setForeignCurrencies(prev => {
-      const updated = [...prev];
-      if (field === 'amount') {
-        updated[index] = {
-          ...updated[index],
-          rawInput: value
-        };
-
-        // Handle empty input
-        if (!value) {
-          updated[index].amount = 0;
-          return updated;
-        }
-
-        // Evaluate if expression is complete
-        if (!/[+\-*/.]$/.test(value)) {
-          try {
-            const cleanInput = value.replace(/,/g, '');
-            const numericValue = evaluateExpression(cleanInput);
-            if (!isNaN(numericValue)) {
-              updated[index].amount = numericValue;
-            }
-          } catch (error) {
-            console.warn('Invalid calculation:', error);
-          }
-        }
-      } else if (field === 'currency') {
-        updated[index] = {
-          ...updated[index],
-          currency: value
-        };
-      }
-      return updated;
-    });
-  }, []);
+    setForeignCurrencies(previous => previous.map((entry, i) => {
+      if (i !== index) return entry
+      return field === 'amount'
+        ? { ...entry, rawInput: value, amount: Number(value) }
+        : { ...entry, currency: value }
+    }))
+  }, [])
 
   // Add a new foreign currency entry with the appropriate default
   const addForeignCurrency = useCallback(() => {
