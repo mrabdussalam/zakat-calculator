@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl'
 import { useZakatStore } from "@/store/zakatStore"
+import { Explain } from '@/components/assistant/Explain'
 import { TotalHeader } from "./TotalHeader"
 import { NisabStatus } from "./NisabStatus"
 import { AssetDistribution } from "./AssetDistribution"
@@ -99,6 +100,8 @@ export function Summary({ currency }: { currency: string }) {
           nisabStatus={nisabStatus}
           currency={currency}
         />
+
+        <Explain result={breakdown} />
 
         <NisabStatus
           noQualifyingBalance={noQualifyingBalance}

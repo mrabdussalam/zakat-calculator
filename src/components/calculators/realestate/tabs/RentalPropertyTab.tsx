@@ -4,7 +4,6 @@ import * as React from "react"
 import { Input } from "@/components/ui/form/input"
 import { Label } from "@/components/ui/form/label"
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { RealEstateValues } from "@/store/modules/realEstate"
 import { formatCurrency } from "@/lib/utils"
 
@@ -38,7 +37,7 @@ export function RentalPropertyTab({
           <FAQ
             title="Rental Property"
             description="Zakat is calculated on the net rental income after deducting expenses."
-            items={ASSET_FAQS.realestate.rental}
+            topic="rental"
             defaultOpen={false}
           />
         </div>

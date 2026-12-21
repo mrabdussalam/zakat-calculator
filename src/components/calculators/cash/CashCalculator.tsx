@@ -14,7 +14,6 @@ import {
 import { useZakatStore } from '@/store/zakatStore'
 import { formatCurrency as formatCurrencyBase } from '@/lib/utils'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { useCurrencyStore } from '@/lib/services/currency'
 import { DeleteIcon } from '@/components/ui/icons/icon-delete'
 import { PlusIcon } from 'lucide-react'
@@ -507,7 +506,7 @@ export function CashCalculator({
             <FAQ
               title="Cash Holdings"
               description={t('entryGuidance')}
-              items={ASSET_FAQS.cash}
+              topic="cash"
               defaultOpen={false}
             />
             <div className="mt-6 space-y-6 w-full">

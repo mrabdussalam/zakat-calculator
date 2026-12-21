@@ -27,7 +27,6 @@ import { cn, evaluateExpression } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { debounce } from 'lodash'
 import { CheckIcon } from '@radix-ui/react-icons'
 import { BrokerInfo } from '@/components/ui/broker-info'
@@ -705,7 +704,7 @@ export function PassiveInvestmentsTab({
           <FAQ
             title="Passive Investments"
             description="Passive investments are held for the long term. Zakat on these assets is calculated differently than on active investments."
-            items={ASSET_FAQS.stocks.passive}
+            topic="passive"
             defaultOpen={false}
             className="relative z-10"
           />

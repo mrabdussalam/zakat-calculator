@@ -8,7 +8,6 @@ import { useZakatStore } from '@/store/zakatStore'
 import { CryptoHolding } from '@/store/types'
 import { CalculatorSummary } from '@/components/ui/calculator-summary'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { motion, AnimatePresence } from 'framer-motion'
 import { RefreshIcon } from '@/components/ui/icons/refresh'
 import { cn, formatCurrency as formatCurrencyBase } from '@/lib/utils'
@@ -208,20 +207,7 @@ export function CryptoCalculator({
       <FAQ
         title="Crypto"
         description="Enter your cryptocurrency holdings to calculate Zakat."
-        items={[
-          {
-            question: "How is cryptocurrency Zakat calculated?",
-            answer: "Enter the quantity you’re including for zakat this year. Its market value counts toward nisab."
-          },
-          {
-            question: "What cryptocurrencies are supported?",
-            answer: "We support major cryptocurrencies including Bitcoin (BTC), Ethereum (ETH), and others. Enter the symbol to check if it's supported."
-          },
-          {
-            question: "How are prices updated?",
-            answer: "Prices are fetched from reliable cryptocurrency exchanges and can be manually refreshed using the 'Refresh Prices' button."
-          }
-        ]}
+        topic="crypto"
         defaultOpen={false}
       />
 

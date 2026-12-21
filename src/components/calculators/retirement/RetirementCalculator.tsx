@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label'
 import { AmountInput } from '@/components/ui/form/amount-input'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { formatCurrency } from '@/lib/utils'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import type { CalculatorProps } from '@/types/calculator'
@@ -41,7 +40,7 @@ export function RetirementCalculator({ currency, onCalculatorChange, onOpenSumma
   return (
     <div className="space-y-8">
       <FAQ title="Retirement Accounts" description="Enter accessible and restricted balances separately. Count each account once."
-        items={ASSET_FAQS.retirement} defaultOpen={false} />
+        topic="retirement" defaultOpen={false} />
       <RadioGroup aria-label="Balance to edit" value={section} onValueChange={setSection} className="grid grid-cols-2 gap-3">
         <RadioGroupCard value="accessible" title="Accessible Funds" description={formatCurrency(values.traditional_401k, currency)} />
         <RadioGroupCard value="restricted" title="Restricted Funds" description={formatCurrency(values.pension, currency)} />

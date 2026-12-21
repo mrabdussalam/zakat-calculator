@@ -3,7 +3,6 @@
 import { Input } from '@/components/ui/form/input'
 import { Label } from '@/components/ui/form/label'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { cn } from '@/lib/utils'
@@ -40,7 +39,7 @@ export function PropertyForSaleTab({
           <FAQ
             title="Property For Sale"
             description="Properties actively listed for sale are subject to Zakat on their full market value."
-            items={ASSET_FAQS.realestate.sale}
+            topic="sale"
             defaultOpen={false}
           />
         </div>

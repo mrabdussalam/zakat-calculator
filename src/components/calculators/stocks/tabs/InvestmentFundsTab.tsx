@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/tooltip"
 import { StockValues } from '@/lib/assets/stocks'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 
 const FUND_FIELDS = [
   {
@@ -40,7 +39,7 @@ export function InvestmentFundsTab({
       <FAQ
         title="Investment Funds"
         description="Enter the total market value of your investment funds, including ETFs, mutual funds, and index funds. You can find this information in your brokerage account."
-        items={ASSET_FAQS.stocks.funds}
+        topic="funds"
         defaultOpen={false}
       />
 

@@ -3,7 +3,6 @@
 import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import { cn, formatCurrency } from '@/lib/utils'
 import { WEIGHT_UNITS, weightText } from '@/lib/utils/units'
@@ -63,7 +62,7 @@ export function PersonalJewelryForm({ currency, onCalculatorChange, onOpenSummar
     <div className="space-y-8">
       <FAQ title="Personal Jewelry"
         description="Enter each weight and select its purity. Keep investment metals separate from jewelry."
-        items={ASSET_FAQS.metals} defaultOpen={false} />
+        topic="metals" defaultOpen={false} />
       <div className="flex gap-1 rounded-xl bg-gray-50 p-1" role="group" aria-label="Weight unit">
         {Object.values(WEIGHT_UNITS).map(choice => (
           <button key={choice.value} type="button" onClick={() => handleUnitChange(choice.value)}

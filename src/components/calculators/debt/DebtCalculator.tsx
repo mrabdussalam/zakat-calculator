@@ -7,10 +7,8 @@ import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { useZakatStore } from '@/store/zakatStore'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import { DebtCalculatorProps, DebtCategory, DebtKey } from './types'
-import { FAQItem } from '@/config/faqs'
 
 // Define debt categories
 const RECEIVABLE_CATEGORIES: DebtCategory[] = [
@@ -72,13 +70,7 @@ export function DebtCalculator({
                     <FAQ
                         title="Money Owed to You (Receivables)"
                         description="Enter money that others owe you that you expect to be repaid."
-                        items={{
-                            items: (ASSET_FAQS.debt?.items || []).filter((faq: FAQItem) =>
-                                faq.question === "What debts are zakatable?" ||
-                                faq.question === "How do I handle money owed to me?"
-                            ),
-                            sources: ASSET_FAQS.debt?.sources
-                        }}
+                        topic="receivables"
                         defaultOpen={false}
                     />
                     <div className="mt-6 space-y-6 w-full">
@@ -115,17 +107,7 @@ export function DebtCalculator({
                     <FAQ
                         title="Money You Owe (Liabilities)"
                         description="Enter money that you owe to others. These amounts can be deducted from your zakatable assets."
-                        items={{
-                            items: (ASSET_FAQS.debt?.items || []).filter((faq: FAQItem) =>
-                                faq.question === "How are long-term debts handled?" ||
-                                faq.question === "Are all liabilities deductible?" ||
-                                faq.question === "Can I deduct my student loan from my zakat calculation?" ||
-                                faq.question === "Do I pay zakat on my mortgage?" ||
-                                faq.question === "Are business loans deductible in zakat calculation?" ||
-                                faq.question === "Should I deduct my monthly bills when calculating zakat?"
-                            ),
-                            sources: ASSET_FAQS.debt?.sources
-                        }}
+                        topic="liabilities"
                         defaultOpen={false}
                     />
                     <div className="mt-6 space-y-6 w-full">

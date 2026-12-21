@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
 import { ZakatState } from '@/store/types'
+import { clearHelpHistory } from '@/components/assistant/client'
 import { toast } from '@/components/ui/toast'
 
 // Define the types used by the dashboard state
@@ -161,6 +162,7 @@ export function useDashboardState({ onNisabUpdate }: UseDashboardStateProps = {}
       const zakatStore = useZakatStore.getState()
 
       if (typeof zakatStore.reset === 'function') {
+        clearHelpHistory()
         zakatStore.reset()
       } else {
         console.error('Reset function not found in Zustand store')

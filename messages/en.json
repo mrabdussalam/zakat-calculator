@@ -62,7 +62,7 @@
     "principles": {
       "privacy": {
         "title": "Privacy first design",
-        "description": "No sign-up or account is required—your data stays on your device. All calculations occur locally in your browser without any back-end storage."
+        "description": "Your calculation runs in this browser. Optional AI explanations use templates with amounts filled in locally. Help sends the question you type and the topic to Meta. Leave out personal information."
       },
       "comprehensive": {
         "title": "Comprehensive coverage",
@@ -83,7 +83,7 @@
     "methodologyLinkText": "best selling Zakat Guide on Amazon",
     "disclaimer": "Disclaimer",
     "disclaimerText": "While we make every effort to ensure accuracy, Interactive Zakat Calculator is a tool to assist in calculations and should not replace scholarly advice for complex situations. For personalized guidance, please consult with a qualified Islamic scholar or financial advisor.",
-    "analyticsDisclaimer": "We use Google Analytics to understand how users interact with the calculator. No personal financial data is ever collected or transmitted. All Zakat calculations remain entirely local in your browser.",
+    "analyticsDisclaimer": "Google Analytics measures app usage. The calculator keeps balances on this device. Help history is stored in this browser tab and can be cleared.",
     "contactTitle": "Contact",
     "contactText": "For bugs, feedback, or questions, please reach out to:",
     "copyright": "© {year} Interactive Zakat Calculator."
