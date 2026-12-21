@@ -13,13 +13,16 @@ export function Summary({ currency }: { currency: string }) {
   const t = useTranslations('summary')
   const {
     getBreakdown, stockValues, cryptoValues, metalsPreferences,
-    needsBalanceReview
+    needsBalanceReview, metalPrices
   } = useZakatStore()
 
   const oldQuotes = [
     ...stockValues.activeStocks.filter(s => s.isStale),
     ...cryptoValues.coins.filter(c => c.isFallback)
   ].map(item => item.symbol)
+
+  const estimatedRate = metalPrices.fxFallback || stockValues.activeStocks.some(s => s.fxFallback)
+    || cryptoValues.coins.some(c => c.fxFallback)
 
   const breakdown = getBreakdown()
   const { nisabStatus } = breakdown
@@ -107,6 +110,7 @@ export function Summary({ currency }: { currency: string }) {
           key={`nisab-status-${currency}`}
         />
 
+        {estimatedRate && <p role="status" className="text-sm text-amber-700">{t('backupExchangeRate')}</p>}
         {oldQuotes.length > 0 && (
           <p role="status" className="text-sm text-amber-700">
             {t('previousPrices', { symbols: oldQuotes.join(', ') })}

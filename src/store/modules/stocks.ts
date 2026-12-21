@@ -305,7 +305,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
     const startCurrency = get().currency
     const quote = manualPrice === undefined
       ? await getStockPrice(symbol, currency)
-      : { price: manualPrice, source: 'manual', lastUpdated: new Date().toISOString(), marketTime: undefined }
+      : { price: manualPrice, source: 'manual', fxFallback: false, lastUpdated: new Date().toISOString(), marketTime: undefined }
     if (startCurrency !== get().currency) throw new Error('Currency changed. Please try again.')
     if (!Number.isFinite(quote.price) || quote.price <= 0) throw new Error('Invalid price')
     set(state => {
@@ -315,7 +315,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
       const marketValue = roundCurrency(quantity * quote.price)
       if (!Number.isFinite(marketValue) || marketValue > Number.MAX_SAFE_INTEGER) throw new Error('This position is too large.')
       const holding = {
-        symbol, shares: quantity, currency, currentPrice: quote.price, marketValue,
+        symbol, shares: quantity, currency, fxFallback: quote.fxFallback, currentPrice: quote.price, marketValue,
         zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
         lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
       }
@@ -373,6 +373,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
           lastUpdated: quote?.lastUpdated ?? stock.lastUpdated,
           source: quote?.source ?? stock.source,
           marketTime: quote ? quote.marketTime : stock.marketTime,
+          fxFallback: quote ? quote.fxFallback : originalCurrency !== currency || stock.fxFallback,
           isStale: !quote && !manual
         }
       })

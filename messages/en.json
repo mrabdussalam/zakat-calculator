@@ -124,6 +124,7 @@
     "thresholdMinimum": "You need at least {threshold} in assets to reach nisab.",
     "reviewBalances": "Some saved categories were previously excluded. Review those balances and enter only the amounts you want to include.",
     "dismissReview": "Dismiss",
+    "backupExchangeRate": "Some values use backup exchange rates. Verify them before using the total.",
     "previousPrices": "Using previous or backup prices for {symbols}. Check these holdings before using the total.",
     "offlineMode": "Live metal prices are unavailable. Check the backup prices before using this estimate.",
     "offlineModeGeneric": "Using local metal price data for nisab calculations. Live prices unavailable.",

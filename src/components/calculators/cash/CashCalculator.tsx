@@ -271,6 +271,7 @@ const ForeignCurrencyInput: React.FC<ForeignCurrencyInputProps> = ({
         />
       )}
 
+      {warning && !error && <p className="text-xs text-amber-700" role="status">{warning}</p>}
       {entries.map((entry: ForeignCurrencyEntry, index: number) => (
         <div key={index} className="w-full grid grid-cols-1 sm:grid-cols-[240px,1fr,auto] gap-2">
           <div>
@@ -288,7 +289,7 @@ const ForeignCurrencyInput: React.FC<ForeignCurrencyInputProps> = ({
               onAmount={amount => onChange(index, 'amount', String(amount))}
               placeholder="Enter amount"
             />
-            {entry.amount > 0 && entry.currency !== currency && (
+            {entry.amount > 0 && entry.currency !== currency && Number.isFinite(convertAmount(entry.amount, entry.currency, currency)) && (
               <div className="mt-1 text-xs text-gray-500">
                 ≈ {formatCurrency(convertAmount(entry.amount, entry.currency, currency))}
               </div>
@@ -461,10 +462,8 @@ export function CashCalculator({
 
   // Use the custom hook to manage foreign currency with improved options
   const updateForeignCurrencyStore = useCallback((entries: ForeignCurrencyEntry[], total: number) => {
-    console.log('CashCalculator: Updating foreign currency in store:', entries, total);
-    setCashValue('foreign_currency_entries', entries);
-    setCashValue('foreign_currency', total);
-  }, [setCashValue]);
+    useZakatStore.getState().updateCashValues({ foreign_currency_entries: entries, foreign_currency: total });
+  }, []);
 
   const {
     foreignCurrencies,

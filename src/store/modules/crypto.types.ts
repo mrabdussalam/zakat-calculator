@@ -2,6 +2,7 @@ import { AssetBreakdown } from '@/lib/assets/types'
 
 export interface CryptoHolding {
   symbol: string
+  fxFallback?: boolean
   name?: string
   coinId?: string
   quantity: number

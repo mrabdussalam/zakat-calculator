@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json(data, {
             headers: {
-                'Cache-Control': 'public, max-age=3600, stale-while-revalidate=7200',
+                'Cache-Control': data.fallbackCurrencies.length ? 'no-store' : 'public, max-age=60',
             },
         });
     } catch (error) {

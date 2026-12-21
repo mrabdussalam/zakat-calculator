@@ -22,7 +22,7 @@ async function lookup({ type, symbol, currency = 'USD' }: PriceRequest) {
       const field = { XAU: 'gold', GOLD: 'gold', XAG: 'silver', SILVER: 'silver' }[ticker]
       if (field !== 'gold' && field !== 'silver') throw new Error('Unknown metal')
       const quote = await getMetalQuote(currency)
-      return { ...item, price: quote[field], timestamp: quote.lastUpdated, source: quote.source, isFallback: quote.isFallback }
+      return { ...item, price: quote[field], timestamp: quote.lastUpdated, source: quote.source, fxFallback: quote.fxFallback, isFallback: quote.isFallback }
     }
     if (type !== 'crypto' && type !== 'stock') throw new Error('Unknown asset type')
     // A lowercase CoinGecko ID such as "bitcoin" can also be a different token's ticker.
@@ -34,7 +34,7 @@ async function lookup({ type, symbol, currency = 'USD' }: PriceRequest) {
     const quote = await response.json()
     return {
       ...item, price: quote.price, timestamp: quote.lastUpdated, marketTime: quote.marketTime,
-      source: quote.source, isFallback: Boolean(quote.isFallback)
+      source: quote.source, fxFallback: quote.fxFallback, isFallback: Boolean(quote.isFallback)
     }
   } catch {
     return { ...item, error: 'Failed to fetch price', timestamp: new Date().toISOString() }

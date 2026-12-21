@@ -7,4 +7,5 @@ export interface StockPriceResponse {
     currency: string;
     source: string;
     conversionApplied?: boolean;
+    fxFallback?: boolean;
 } 

@@ -22,6 +22,7 @@ export interface MetalPrices {
   silver: number
   lastUpdated: Date
   isCache: boolean
+  fxFallback?: boolean
   source?: string
   currency: string
 }

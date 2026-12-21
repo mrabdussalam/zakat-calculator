@@ -4,7 +4,7 @@ import type { MetalPrices } from '@/store/modules/metals.types'
 export function backupMetalPrices(currency: string): MetalPrices {
   return {
     ...getFallbackMetalPrices(currency), currency, isCache: true,
-    source: 'fallback', lastUpdated: new Date(FALLBACK_METAL_DATE)
+    source: 'fallback', fxFallback: currency !== 'USD', lastUpdated: new Date(FALLBACK_METAL_DATE)
   }
 }
 
@@ -20,7 +20,7 @@ export async function fetchMetalPrices(currency = 'USD', { refresh = false } = {
       || !Number.isFinite(Date.parse(data.lastUpdated))) throw new Error('Invalid metal prices')
     return {
       gold: data.gold, silver: data.silver, currency, lastUpdated: new Date(data.lastUpdated),
-      isCache: Boolean(data.isCache), source: data.isFallback ? 'fallback' : data.source
+      fxFallback: Boolean(data.fxFallback), isCache: Boolean(data.isCache), source: data.isFallback ? 'fallback' : data.source
     }
   } catch {
     return backupMetalPrices(currency)

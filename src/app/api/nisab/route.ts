@@ -21,6 +21,7 @@ export async function GET(request: Request) {
       timestamp: quote.lastUpdated,
       source: quote.source,
       isFallback: quote.isFallback,
+      fxFallback: quote.fxFallback,
       metadata: {
         calculatedThresholds: {
           gold: { price: quote.gold, weight: NISAB.GOLD.GRAMS, threshold: gold, unit: 'gram' },

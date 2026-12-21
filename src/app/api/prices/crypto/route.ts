@@ -1,5 +1,5 @@
 import { DEFAULT_MAPPINGS, SYMBOL_TO_ID, priority } from '@/data/crypto-mappings'
-import { getExchangeRate } from '@/lib/api/exchange-rates'
+import { getFxQuote } from '@/lib/services/exchangeRateService'
 import { FALLBACK_CRYPTO_DATES, FALLBACK_CRYPTO_PRICES } from '@/lib/constants/crypto'
 
 type Quote = { price: number; source: string; lastUpdated: string }
@@ -78,12 +78,12 @@ export async function GET(request: Request) {
   }
   const quote = await getQuote(symbol, SYMBOL_TO_ID[symbol], params.get('refresh') === 'true')
   if (!quote) return Response.json({ error: `No quote available for ${symbol}` }, { status: 503, headers })
-  const rate = await getExchangeRate('USD', currency)
+  const { rate, fxFallback } = await getFxQuote('USD', currency)
   if (!rate || rate <= 0 || !Number.isFinite(rate)) {
     return Response.json({ error: 'Currency conversion unavailable' }, { status: 503, headers })
   }
   return Response.json({
-    ...quote, price: quote.price * rate, symbol, coinId: SYMBOL_TO_ID[symbol],
+    ...quote, fxFallback, price: quote.price * rate, symbol, coinId: SYMBOL_TO_ID[symbol],
     name: priority[symbol]?.name ?? SYMBOL_TO_ID[symbol], sourceCurrency: 'USD', currency,
     conversionApplied: currency !== 'USD', isFallback: quote.source === 'fallback'
   }, { headers })

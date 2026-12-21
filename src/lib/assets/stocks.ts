@@ -15,6 +15,7 @@ const PASSIVE_FUND_RATE = 0.3 // 30% rule for passive funds
 // Stock-specific interfaces
 export interface StockHolding {
   symbol: string
+  fxFallback?: boolean
   shares: number
   currentPrice: number
   marketValue: number

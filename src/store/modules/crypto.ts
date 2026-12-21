@@ -13,7 +13,7 @@ function holding(symbol: string, quantity: number, quote: Awaited<ReturnType<typ
   return {
     symbol, name: quote.name, coinId: quote.coinId, quantity, currentPrice: quote.price, marketValue,
     zakatDue: roundCurrency(marketValue * ZAKAT_RATE), currency: quote.currency,
-    isFallback: quote.isFallback, source: quote.source, lastUpdated: quote.lastUpdated
+    fxFallback: quote.fxFallback, isFallback: quote.isFallback, source: quote.source, lastUpdated: quote.lastUpdated
   }
 }
 
@@ -181,6 +181,7 @@ export const createCryptoSlice: StateCreator<
 
       return {
         ...coin,
+        fxFallback: true,
         currentPrice: convertedPrice,
         marketValue: roundCurrency(convertedMarketValue),
         zakatDue: roundCurrency(convertedZakatDue),

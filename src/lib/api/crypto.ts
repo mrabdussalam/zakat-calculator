@@ -7,6 +7,7 @@ export class CryptoAPIError extends Error {
 
 interface CryptoQuote {
   name?: string
+  fxFallback?: boolean
   coinId?: string
   price: number
   lastUpdated: string

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getYahooSession, clearYahooSession, YAHOO_USER_AGENT } from '@/lib/api/yahooSession'
-import { getExchangeRate } from '@/lib/api/exchange-rates'
+import { getFxQuote } from '@/lib/services/exchangeRateService'
 import { nasdaqQuote, internationalQuote } from '@/lib/services/stockQuotes'
 
 // Use multiple APIs for better reliability
@@ -350,12 +350,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const rate = await getExchangeRate(sourceCurrency, requestedCurrency)
+    const { rate, fxFallback } = await getFxQuote(sourceCurrency, requestedCurrency)
     if (!rate || !Number.isFinite(rate) || rate <= 0) {
       return NextResponse.json({ error: 'Currency conversion unavailable', symbol }, { status: 503 })
     }
     return NextResponse.json({
-      symbol, price: price * rate, lastUpdated: new Date().toISOString(), marketTime,
+      symbol, fxFallback, price: price * rate, lastUpdated: new Date().toISOString(), marketTime,
       sourceCurrency, currency: requestedCurrency, conversionApplied: sourceCurrency !== requestedCurrency,
       source
     }, { headers: { 'Cache-Control': 'no-store' } })
