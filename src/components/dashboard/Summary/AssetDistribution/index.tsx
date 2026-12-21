@@ -7,9 +7,9 @@ interface AssetDistributionProps {
 }
 
 export function AssetDistribution({ assetValues, totalAssets }: AssetDistributionProps) {
-  // Include all assets, even those with negative values
+  // The allocation chart shows positive holdings. Deductions are listed separately.
   const filteredAssets = Object.entries(assetValues)
-    .filter(([_, value]) => value !== 0) // Only filter out zero values
+    .filter(([, value]) => value > 0)
 
   // Calculate the sum of absolute values for proper distribution
   const sumOfAbsoluteValues = filteredAssets.reduce((sum, [_, value]) => sum + Math.abs(value), 0)
@@ -46,16 +46,14 @@ export function AssetDistribution({ assetValues, totalAssets }: AssetDistributio
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           {filteredAssets.map(([type, value]) => {
             const percentage = calculatePercentage(value)
-            const isNegative = value < 0
             return (
               <div key={type} className="flex items-center gap-1.5 sm:gap-2">
                 <div
                   className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full flex-shrink-0"
                   style={{ backgroundColor: ASSET_COLORS[type as keyof typeof ASSET_COLORS] }}
                 />
-                <span className="text-[10px] sm:text-xs text-gray-500 truncate">
-                  {ASSET_DISPLAY_NAMES[type as keyof typeof ASSET_DISPLAY_NAMES]} ({isNegative ? '-' : ''}
-                  {percentage}%)
+                <span className="min-w-0 text-xs text-gray-500">
+                  {ASSET_DISPLAY_NAMES[type as keyof typeof ASSET_DISPLAY_NAMES]} ({percentage}%)
                 </span>
               </div>
             )

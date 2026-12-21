@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { Amounts } from './Amounts'
+import styles from './breakdown.module.css'
 import { ChevronDown, ChevronRight, Info } from "lucide-react"
 import { AssetBreakdown } from "../types"
 import { AssetDetails } from "./AssetDetails"
@@ -45,7 +46,7 @@ export function AssetRow({
     percentage = ((total / totalAssets) * 100).toFixed(1);
   }
   const isNegativeTotal = total < 0;
-  const displayPercentage = isNegativeTotal ? `-${percentage}` : percentage;
+  const displayPercentage = isNegativeTotal ? null : percentage;
 
   const color = ASSET_COLORS[assetType as keyof typeof ASSET_COLORS]
 
@@ -81,9 +82,9 @@ export function AssetRow({
         tabIndex={hasDetails ? 0 : undefined}
         aria-expanded={hasDetails ? isExpanded : undefined}
       >
-        <div className="flex justify-between text-sm">
+        <div className={styles.row}>
           <div className="flex items-center min-w-0">
-            <div className="w-8 flex-shrink-0 flex items-center justify-center">
+            <div className="w-5 shrink-0">
               <motion.div
                 initial={false}
                 animate={{ rotate: isExpanded ? 0 : -90 }}
@@ -95,12 +96,12 @@ export function AssetRow({
                 )} />
               </motion.div>
             </div>
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <div
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: color }}
               />
-              <span className="text-gray-900 truncate">{title}</span>
+              <span className="text-sm text-gray-900">{title}</span>
               {isDebtRow && (
                 <TooltipProvider>
                   <Tooltip>
@@ -120,21 +121,11 @@ export function AssetRow({
                 </TooltipProvider>
               )}
               <span className="text-xs text-gray-500 flex-shrink-0">
-                {displayPercentage}%
+                {displayPercentage && displayPercentage + '%'}
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-4 text-xs flex-shrink-0">
-            <span className="w-[100px] sm:w-[140px] text-right text-gray-900">
-              {isNegativeTotal ? "-" : ""}{Math.abs(total).toLocaleString(undefined, { style: 'currency', currency })}
-            </span>
-            <span className="hidden sm:block w-[140px] text-right text-gray-900">
-              {displayZakatableAmount.toLocaleString(undefined, { style: 'currency', currency })}
-            </span>
-            <span className="w-[80px] sm:w-[100px] text-right text-gray-900">
-              {zakatDue.toLocaleString(undefined, { style: 'currency', currency })}
-            </span>
-          </div>
+          <Amounts total={total} base={displayZakatableAmount} due={zakatDue} currency={currency} />
         </div>
       </div>
 

@@ -1,6 +1,8 @@
 'use client'
 
 import { formatCurrency } from "@/lib/utils"
+import styles from './breakdown.module.css'
+import { Amounts } from './Amounts'
 import { useTranslations } from 'next-intl'
 
 interface TotalRowProps {
@@ -14,21 +16,11 @@ export function TotalRow({ totalAssets, zakatableValue, zakatDue, currency }: To
   const t = useTranslations('summary')
 
   return (
-    <div className="px-2 py-2.5 bg-gray-50 mt-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-gray-900">{t('totalRow')}</span>
-        <div className="flex items-center gap-2 sm:gap-4">
-          <span className="w-[100px] sm:w-[140px] text-right text-xs font-medium text-gray-900">
-            {formatCurrency(totalAssets, currency)}
-          </span>
-          <span className="hidden sm:block w-[140px] text-right text-xs font-medium text-gray-900">
-            {formatCurrency(zakatableValue, currency)}
-          </span>
-          <span className="w-[80px] sm:w-[100px] text-right text-xs font-medium text-green-600">
-            {formatCurrency(zakatDue, currency)}
-          </span>
-        </div>
+    <div className="px-4 pt-4 pb-2 font-semibold">
+      <div className={styles.row}>
+        <span>{t('totalRow')}</span>
+        <Amounts total={totalAssets} base={zakatableValue} due={zakatDue} currency={currency} />
       </div>
     </div>
   )
-} 
+}

@@ -6,7 +6,7 @@ import { SummaryCategory } from "../types"
 import { TableHeader } from "./TableHeader"
 import { AssetRow } from "./AssetRow"
 import { TotalRow } from "./TotalRow"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import styles from './breakdown.module.css'
 import { useTranslations } from 'next-intl'
 
 interface BreakdownTableProps {
@@ -57,20 +57,19 @@ export function BreakdownTable({
   // Sum of absolute values for percentage calculation (prevents broken % when debts reduce totalAssets)
   const sumOfAbsoluteValues = useMemo(() => {
     return Object.values(assetBreakdowns).reduce((sum, asset) => {
-      return sum + Math.abs(asset?.total || 0)
+      return sum + Math.max(0, asset?.total || 0)
     }, 0)
   }, [assetBreakdowns])
 
   return (
-    <div className="flex-1 mt-8">
+    <div className={styles.table}>
       <div className="bg-gray-50 rounded-2xl p-2">
         <TableHeader />
 
         <div className="bg-white rounded-xl overflow-hidden border border-gray-100 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)]">
           {/* Asset Categories Container */}
           <div className="divide-y divide-gray-100 p-2">
-            <ScrollArea className="md:overflow-visible">
-              <div className="min-w-[640px] md:w-auto">
+
                 {/* Cash */}
                 <AssetRow
                   title={t('assetBreakdown.cashBank')}
@@ -161,8 +160,7 @@ export function BreakdownTable({
                   isExpanded={expandedSections.debt}
                   onToggle={() => toggleSection('debt')}
                 />
-              </div>
-            </ScrollArea>
+
           </div>
         </div>
 

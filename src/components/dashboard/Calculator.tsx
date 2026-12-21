@@ -11,7 +11,7 @@ import { memo, useCallback, useEffect, useState } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
 import { formatCurrency, cn } from '@/lib/utils'
 import { InfoIcon } from 'lucide-react'
-import { motion, AnimatePresence, useSpring, useMotionValue, useTransform, animate } from 'framer-motion'
+import { motion, useMotionValue, useTransform, animate } from 'framer-motion'
 import {
   TooltipProvider,
   Tooltip,
@@ -23,30 +23,6 @@ import { ExtendedWindow } from '@/types'
 import { CalculatorProps as CommonCalculatorProps } from '@/types/calculator'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
-
-// Animation variants for the slide effect
-const slideAnimation = {
-  initial: {
-    opacity: 0,
-    x: 4,
-  },
-  animate: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      type: "tween",
-      duration: 0.2,
-      ease: [0.4, 0.0, 0.2, 1]
-    }
-  },
-  exit: {
-    opacity: 0,
-    x: -4,
-    transition: {
-      duration: 0.1
-    }
-  }
-}
 
 // Add Nisab constants
 const NISAB = {
@@ -327,18 +303,6 @@ export function Calculator({
     }
   }
 
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={selectedAsset}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        variants={slideAnimation}
-        className="w-full max-w-full overflow-hidden"
-      >
-        {renderCalculator()}
-      </motion.div>
-    </AnimatePresence>
-  )
-} 
+  // The outgoing form must stop accepting input as soon as the heading changes.
+  return <div key={selectedAsset} className="w-full min-w-0">{renderCalculator()}</div>
+}

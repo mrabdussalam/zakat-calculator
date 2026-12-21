@@ -20,6 +20,7 @@ import { FeedbackFormModal } from '@/components/ui/FeedbackFormModal'
 import { RefreshIcon } from '@/components/ui/icons'
 import Link from 'next/link'
 import { trackEvent, AnalyticsEvents } from '@/lib/analytics'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { useTranslations } from 'next-intl'
 
 // Local types not exported from the hook
@@ -55,6 +56,7 @@ export default function DashboardPage() {
     handleReset,
   } = useDashboardState()
 
+  const [resetOpen, setResetOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isMobileSummaryOpen, setIsMobileSummaryOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
@@ -239,6 +241,20 @@ export default function DashboardPage() {
 
   return (
     <TooltipProvider>
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tc('resetTitle')}</DialogTitle>
+            <DialogDescription>{tc('resetDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild><Button variant="outline">{tc('cancel')}</Button></DialogClose>
+            <Button className="bg-red-700 hover:bg-red-800" onClick={() => {
+              if (handleReset()) setResetOpen(false)
+            }}>{tc('resetConfirm')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {isConvertingCurrency && (
         <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
           <div className="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
@@ -275,7 +291,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <FeedbackFormModal />
                 <Button
-                  onClick={handleReset}
+                  onClick={() => setResetOpen(true)}
                   variant="ghost"
                   size="sm"
                   className="rounded-full"
@@ -377,7 +393,9 @@ export default function DashboardPage() {
               <div className="h-full flex flex-col">
                 <div className="px-4 py-3 border-b border-gray-100">
                   <div className="flex items-center justify-between">
-                    <h2 className="section-title">{t('summary')}</h2>
+                    <h2 className="section-title mr-auto">{t('summary')}</h2>
+                    <Button variant="outline" size="sm" className="rounded-full" onClick={handleExportCSV}
+                      disabled={!canExport || isConvertingCurrency}>{tc('exportCsv')}</Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -389,12 +407,8 @@ export default function DashboardPage() {
                     </Button>
                   </div>
                 </div>
-                <div className="flex-1 overflow-auto">
-                  <ScrollArea className="h-full">
-                    <div className="p-4">
-                      <Summary currency={state.currency} />
-                    </div>
-                  </ScrollArea>
+                <div className="min-w-0 flex-1 overflow-y-auto p-4">
+                  <Summary currency={state.currency} />
                 </div>
               </div>
             </motion.div>
@@ -402,7 +416,7 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* Main Layout */}
-        <div className="w-full h-full grid lg:grid-cols-[auto_minmax(500px,1fr)_minmax(400px,1.5fr)] md:grid-cols-[auto_1fr] grid-cols-[100%] transition-all duration-200">
+        <div className="w-full h-full grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.15fr)] md:grid-cols-[auto_minmax(0,1fr)] grid-cols-[100%] transition-all duration-200">
           {/* Left Column - Asset Selection */}
           <motion.div
             variants={innerVariants}
@@ -454,7 +468,7 @@ export default function DashboardPage() {
           <motion.div
             variants={innerVariants}
             className={cn(
-              "min-h-0 border-l border-gray-100 lg:pt-0 pt-16 w-full transition-all duration-200",
+              "min-h-0 min-w-0 border-l border-gray-100 lg:pt-0 pt-16 w-full transition-all duration-200",
               isCollapsed ? "lg:pl-6" : "lg:pl-0"
             )}
           >
@@ -501,14 +515,14 @@ export default function DashboardPage() {
           {/* Right Column - Dashboard/Summary */}
           <motion.div
             variants={innerVariants}
-            className="min-h-0 border-l border-gray-100 lg:block hidden"
+            className="min-h-0 min-w-0 border-l border-gray-100 lg:block hidden"
           >
             <div className="h-full flex flex-col">
               <motion.div
                 variants={innerVariants}
                 className="p-6 flex-none"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="section-title">{t('summary')}</h2>
                   <div className="flex items-center gap-2">
                     {/* Temporarily commented out until testing is complete
@@ -524,7 +538,7 @@ export default function DashboardPage() {
                     */}
                     <FeedbackFormModal />
                     <Button
-                      onClick={handleReset}
+                      onClick={() => setResetOpen(true)}
                       variant="ghost"
                       size="sm"
                       className="rounded-full"
@@ -543,19 +557,10 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </motion.div>
-              <div className="flex-1 min-h-0">
-                <MotionScrollArea
-                  variants={innerVariants}
-                  className="h-full"
-                >
-                  <div className="px-6 pb-8">
-                    <div className="rounded-3xl border border-gray-100 bg-white p-6">
-                      <Summary
-                        currency={state.currency}
-                      />
-                    </div>
-                  </div>
-                </MotionScrollArea>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 xl:px-6">
+                <div className="rounded-3xl border border-gray-100 bg-white p-4 xl:p-6">
+                  <Summary currency={state.currency} />
+                </div>
               </div>
             </div>
           </motion.div>

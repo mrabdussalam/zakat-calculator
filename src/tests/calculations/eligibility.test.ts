@@ -247,3 +247,22 @@ test('editable retirement rates include zero and restricted funds stay deferred 
   expect(await (await post(annual)).json()).toMatchObject({ zakatableAmount: 51000, zakatDue: 1275 })
   expect((await post({ tax_rate: 105 })).status).toBe(400)
 })
+
+test('the displayed threshold qualifies even if the exact silver product has a fraction of a cent', async () => {
+  const quote = { ...prices, silver: 1.39 }
+  initial.setMetalPrices(quote)
+  expect(initial.getNisabStatus().nisabValue).toBeCloseTo(851.1804, 6)
+  for (const [amount, expected] of [[851.17, 0], [851.18, 21.28], [851.19, 21.28]]) {
+    initial.setCashValue('checking_account', amount)
+    expect(initial.getBreakdown().combined.zakatDue).toBe(expected)
+    expect((await (await post({ checking_account: amount }, true, quote)).json()).zakatDue).toBe(expected)
+  }
+})
+
+test('liabilities exceeding all assets never produce a negative total or a payment', () => {
+  initial.updateDebtValues({ receivables: 1000, short_term_liabilities: 5000 })
+  const result = initial.getBreakdown()
+  expect(result.combined).toEqual({ totalValue: 0, zakatableValue: 0, zakatDue: 0, meetsNisab: false })
+  expect(result.debt.total).toBe(-4000)
+  expect(result.debt.zakatDue).toBe(0)
+})

@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLocale, useTranslations } from 'next-intl';
 
 interface NisabStatusProps {
+  noQualifyingBalance: boolean
   nisabStatus: {
     meetsNisab: boolean;
     totalValue: number;
@@ -21,7 +22,7 @@ interface NisabStatusProps {
   currency: string;
 }
 
-export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
+export function NisabStatus({ nisabStatus, currency, noQualifyingBalance }: NisabStatusProps) {
   const t = useTranslations('summary');
   const locale = useLocale();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -106,7 +107,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full p-4 flex items-center justify-between group"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <motion.div
             className={cn(
               "h-2 w-2 rounded-full",
@@ -122,7 +123,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
             }}
           />
           <div className="font-medium text-gray-900">
-            {meetsNisab ? t('meetsNisab') : t('belowNisabStatus')}
+            {noQualifyingBalance ? t('noneEligible') : meetsNisab ? t('meetsNisab') : t('belowNisabStatus')}
           </div>
           {isFetchingNisab && (
             <div className="h-3 w-3 ml-1 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600"></div>
@@ -172,7 +173,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
               {/* Nisab threshold breakdown */}
               <motion.div
                 variants={itemVariants}
-                className="grid grid-cols-2 gap-3"
+                className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3"
               >
                 <motion.div
                   className="rounded-lg p-3 bg-white/50 backdrop-blur-sm"
@@ -209,7 +210,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                 )}
               >
                 <div className="flex items-center gap-1.5">
-                  {message}
+                  {noQualifyingBalance ? t('noQualifyingBalance') : message}
                 </div>
               </motion.div>
 

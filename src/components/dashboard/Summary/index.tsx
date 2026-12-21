@@ -44,6 +44,7 @@ export function Summary({ currency }: { currency: string }) {
 
   const { cash, metals, stocks, crypto, retirement, realEstate, debt, combined } = breakdown
   const totalAssets = combined.totalValue
+  const noQualifyingBalance = totalAssets > 0 && combined.zakatableValue === 0 && debt.total >= 0
 
   // Prepare asset breakdowns with consistent format
   const assetBreakdowns: Record<string, SummaryCategory> = {
@@ -82,7 +83,7 @@ export function Summary({ currency }: { currency: string }) {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
       <div className="flex-none space-y-6">
         {needsBalanceReview && (
           <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -100,6 +101,7 @@ export function Summary({ currency }: { currency: string }) {
         />
 
         <NisabStatus
+          noQualifyingBalance={noQualifyingBalance}
           nisabStatus={nisabStatus}
           currency={currency}
           key={`nisab-status-${currency}`}

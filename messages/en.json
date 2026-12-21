@@ -1,5 +1,9 @@
 {
   "common": {
+    "resetTitle": "Reset calculator?",
+    "resetDescription": "This clears your saved assets and debts. Your selected currency stays the same.",
+    "cancel": "Cancel",
+    "resetConfirm": "Clear amounts",
     "appName": "Zakat Calculator",
     "loading": "Loading...",
     "reset": "Reset",
@@ -37,7 +41,7 @@
       "step1": "Select your preferred currency and settings",
       "step2": "Add your assets (cash, gold, investments, etc.)",
       "step3": "Get instant calculation of your Zakat",
-      "step4": "Generate detailed report for your records"
+      "step4": "Download a CSV of your calculation"
     },
     "supportedAssets": "Supported Assets",
     "assets": {
@@ -91,6 +95,10 @@
     "restoring": "Please wait while we restore your calculations"
   },
   "summary": {
+    "noneEligible": "No qualifying assets",
+    "noQualifyingBalance": "The balances you entered are exempt or have no qualifying amount.",
+    "reduction": "Reduction",
+    "netAssets": "Net assets",
     "totalAssets": "Total Assets",
     "zakatDue": "Zakat Due",
     "belowNisab": "No Zakat due (Below Nisab or no zakatable assets)",

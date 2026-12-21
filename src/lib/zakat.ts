@@ -34,8 +34,9 @@ export function nisabThresholds(gold: number, silver: number) {
 export function assessZakat(net: number, threshold: number) {
   const zakatableValue = Math.max(0, net)
   const ready = Number.isFinite(net) && Number.isFinite(threshold) && threshold > 0
-  // Allow floating point noise when weights and prices multiply to the exact threshold.
-  const meetsNisab = ready && zakatableValue >= threshold - threshold * Number.EPSILON * 4
+  // Compare the two final monetary values at the same precision shown on screen.
+  // Metal weights, quotes and the payment calculation retain full precision.
+  const meetsNisab = ready && zakatableValue > 0 && roundCurrency(zakatableValue) >= roundCurrency(threshold)
   const zakatDue = meetsNisab ? roundCurrency(zakatableValue * ZAKAT_RATE) : 0
   return { zakatableValue, meetsNisab, zakatDue }
 }
@@ -64,7 +65,7 @@ export function calculateZakat(input: Portfolio) {
   }
 
   const categories = Object.values(groups)
-  const totalValue = categories.reduce((sum, group) => sum + group.total, 0)
+  const totalValue = Math.max(0, categories.reduce((sum, group) => sum + group.total, 0))
   const net = categories.reduce((sum, group) => sum + group.zakatable, 0)
   const combined = { totalValue, ...assessZakat(net, nisabValue) }
 

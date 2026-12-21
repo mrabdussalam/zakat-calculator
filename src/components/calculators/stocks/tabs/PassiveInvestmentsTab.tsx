@@ -746,7 +746,7 @@ export function PassiveInvestmentsTab({
                           <RadioGroupCard
                             value="cri"
                             title="Detailed CRI Method"
-                            description="Calculate using company balance sheets."
+                            description="Not available yet. Use Quick Estimate to include passive investments."
                             disabled
                           />
                         </div>
