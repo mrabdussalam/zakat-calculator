@@ -7,6 +7,7 @@
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
 import { AssetType, AssetBreakdown, ZAKAT_RATE, safeCalculate } from './types'
+import { sumAmounts } from '../utils/currency'
 import { CryptoValues } from '@/store/types'
 
 export const crypto: AssetType = {
@@ -17,7 +18,7 @@ export const crypto: AssetType = {
   calculateTotal: (values: CryptoValues): number => {
     if (!values || !Array.isArray(values.coins)) return 0
     if (!values.coins.length) return safeCalculate(values.total_value)
-    return values.coins.reduce((sum, coin) => sum + (coin.marketValue || 0), 0)
+    return sumAmounts(values.coins.map(coin => coin.marketValue || 0))
   },
 
   calculateZakatable: (values: CryptoValues, _prices: unknown, hawlMet: boolean): number => {
@@ -58,8 +59,8 @@ export const crypto: AssetType = {
           currentPrice: coin.currentPrice
         }
       }
-      acc[symbol].quantity += coin.quantity
-      acc[symbol].marketValue += coin.marketValue
+      acc[symbol].quantity = sumAmounts([acc[symbol].quantity, coin.quantity])
+      acc[symbol].marketValue = sumAmounts([acc[symbol].marketValue, coin.marketValue])
       return acc
     }, Object.create(null) as Record<string, { quantity: number; marketValue: number; currentPrice: number }>)
 

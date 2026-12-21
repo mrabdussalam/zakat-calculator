@@ -61,7 +61,7 @@ export function BreakdownTable({
   }, [assetBreakdowns])
 
   return (
-    <div className="flex-1 min-w-0 mt-8 overflow-x-auto">
+    <div className="flex-1 min-w-0 mt-8 overflow-x-auto [container-type:inline-size]">
       <div className="min-w-[310px] sm:min-w-[540px] bg-gray-50 rounded-2xl p-2">
         <TableHeader />
 

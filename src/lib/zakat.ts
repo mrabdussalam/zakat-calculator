@@ -6,7 +6,8 @@ import { debt } from './assets/debt'
 import { realEstate } from './assets/real-estate'
 import { retirement } from './assets/retirement'
 import { metalBreakdown } from './assets/precious-metals'
-import { roundCurrency } from './utils/currency'
+import Decimal from 'decimal.js'
+import { roundCurrency, sumAmounts } from './utils/currency'
 import type { ZakatState } from '@/store/types'
 
 // The calculation takes only values, with no dependency on browser storage or live services.
@@ -27,8 +28,15 @@ export type Portfolio = Pick<ZakatState,
 }
 
 export function nisabThresholds(gold: number, silver: number) {
-  const thresholds = { gold: gold * NISAB.GOLD.GRAMS, silver: silver * NISAB.SILVER.GRAMS }
+  const thresholds = {
+    gold: new Decimal(gold).times(NISAB.GOLD.GRAMS).toNumber(),
+    silver: new Decimal(silver).times(NISAB.SILVER.GRAMS).toNumber()
+  }
   return { thresholds, nisabValue: Math.min(thresholds.gold, thresholds.silver) }
+}
+
+function payment(base: number) {
+  return new Decimal(base).times(ZAKAT_RATE).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber()
 }
 
 export function assessZakat(net: number, threshold: number) {
@@ -37,7 +45,7 @@ export function assessZakat(net: number, threshold: number) {
   // Compare the two final monetary values at the same precision shown on screen.
   // Metal weights, quotes and the payment calculation retain full precision.
   const meetsNisab = ready && zakatableValue > 0 && roundCurrency(zakatableValue) >= roundCurrency(threshold)
-  const zakatDue = meetsNisab ? roundCurrency(zakatableValue * ZAKAT_RATE) : 0
+  const zakatDue = meetsNisab ? payment(zakatableValue) : 0
   return { zakatableValue, meetsNisab, zakatDue }
 }
 
@@ -58,31 +66,36 @@ export function calculateZakat(input: Portfolio) {
   // Hawl applies to receivables. Payments due within the year remain deductible.
   if (!input.debtHawlMet) {
     const receivables = groups.debt.items.receivables
-    groups.debt.zakatable -= receivables.zakatable
     receivables.zakatable = 0
     receivables.zakatDue = 0
     receivables.isZakatable = false
   }
 
   const categories = Object.values(groups)
-  const totalValue = Math.max(0, categories.reduce((sum, group) => sum + group.total, 0))
-  const net = categories.reduce((sum, group) => sum + group.zakatable, 0)
+  // Reconcile the signed line items before using the category subtotals.
+  for (const group of categories) {
+    const items = Object.values(group.items)
+    group.total = sumAmounts(items.map(item => item.value))
+    group.zakatable = sumAmounts(items.map(item => item.zakatable))
+  }
+  const lines = categories.flatMap(group => Object.values(group.items))
+  const totalValue = Math.max(0, sumAmounts(lines.map(item => item.value)))
+  const net = sumAmounts(lines.map(item => item.zakatable))
   const combined = { totalValue, ...assessZakat(net, nisabValue) }
 
   // Only this portfolio-wide decision can create a payment. Round running totals so the
   // displayed rows, including signed deductions, reconcile to the last cent.
-  let runningBase = 0
+  let runningBase = new Decimal(0)
   let runningDue = 0
   for (const group of categories) {
     const start = runningDue
     const items = Object.values(group.items).filter(item => item.zakatable !== 0)
-    const endBase = runningBase + group.zakatable
-    items.forEach((item, index) => {
-      runningBase = index === items.length - 1 ? endBase : runningBase + item.zakatable
-      const due = combined.meetsNisab ? roundCurrency(runningBase * ZAKAT_RATE) : 0
+    for (const item of items) {
+      runningBase = runningBase.plus(item.zakatable)
+      const due = combined.meetsNisab ? payment(runningBase.toNumber()) : 0
       item.zakatDue = roundCurrency(due - runningDue)
       runningDue = due
-    })
+    }
     group.zakatDue = roundCurrency(runningDue - start)
   }
 

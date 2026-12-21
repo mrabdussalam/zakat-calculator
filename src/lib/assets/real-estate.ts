@@ -7,7 +7,7 @@
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
 import { AssetType, AssetBreakdown, AssetBreakdownItem, ZAKAT_RATE, safeCalculate } from './types'
-import { formatCurrency } from '@/lib/utils/currency'
+import { formatCurrency, sumAmounts } from '@/lib/utils/currency'
 
 interface RealEstateValues {
   // Primary Residence (exempt)
@@ -62,7 +62,7 @@ export const realEstate: AssetType = {
     // Rental Property
     const rentalIncome = safeCalculate(values.rental_income)
     const rentalExpenses = safeCalculate(values.rental_expenses)
-    const netRentalIncome = Math.max(0, rentalIncome - rentalExpenses)
+    const netRentalIncome = Math.max(0, sumAmounts([rentalIncome, -rentalExpenses]))
     const rentalZakatable = hawlMet ? netRentalIncome : 0
     const rentalZakatDue = rentalZakatable * ZAKAT_RATE
 

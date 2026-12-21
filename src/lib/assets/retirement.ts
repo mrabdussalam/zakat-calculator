@@ -7,14 +7,17 @@
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
 import { AssetType, AssetBreakdown, AssetBreakdownItem, ZAKAT_RATE, safeCalculate } from './types'
+import Decimal from 'decimal.js'
+import { sumAmounts } from '../utils/currency'
 import { RetirementValues } from '@/store/types'
 
 export function netRetirement(balance: number, tax: number, penalty: number) {
-  return balance * Math.max(0, 100 - tax - penalty) / 100
+  const retained = Decimal.max(0, new Decimal(100).minus(tax).minus(penalty))
+  return new Decimal(balance).times(retained).div(100).toNumber()
 }
 
 function netTraditional(values: RetirementValues) {
-  const balance = safeCalculate(values.traditional_401k) + safeCalculate(values.traditional_ira)
+  const balance = sumAmounts([safeCalculate(values.traditional_401k), safeCalculate(values.traditional_ira)])
   // Preserve estimates for existing accounts that predate editable rates.
   return netRetirement(balance, values.tax_rate ?? 20, values.penalty_rate ?? 10)
 }
@@ -69,7 +72,7 @@ export const retirement: AssetType = {
       }
     }
 
-    const traditionalTotal = safeCalculate(values.traditional_401k) + safeCalculate(values.traditional_ira)
+    const traditionalTotal = sumAmounts([safeCalculate(values.traditional_401k), safeCalculate(values.traditional_ira)])
     const rothTotal = safeCalculate(values.roth_401k) + safeCalculate(values.roth_ira)
     const pension = safeCalculate(values.pension)
     const otherRetirement = safeCalculate(values.other_retirement)

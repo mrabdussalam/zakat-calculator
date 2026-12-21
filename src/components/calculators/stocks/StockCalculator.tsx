@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useZakatStore } from '@/store/zakatStore'
 import { evaluateExpression, formatCurrency as formatCurrencyBase } from '@/lib/utils'
-import type { StockValues } from '@/lib/assets/stocks'
+import { passiveFundBase, type StockValues } from '@/lib/assets/stocks'
 import type { PassiveInvestment } from '@/store/types'
 import { Tabs } from '@/components/ui/tabs'
 import { ActiveTradingTab } from './tabs/ActiveTradingTab'
@@ -131,7 +131,7 @@ export function StockCalculator({
               id: inv.id,
               label: inv.name || 'Unnamed Investment',
               value: inv.marketValue,
-              zakatableValue: inv.marketValue * 0.3,
+              zakatableValue: passiveFundBase(inv.marketValue),
               percentage: pi.marketValue > 0 ? (inv.marketValue / pi.marketValue) * 100 : 0,
               isExempt: false,
               displayProperties: {

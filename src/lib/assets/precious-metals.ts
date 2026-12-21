@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js'
 import { ZAKAT_RATE, type AssetType, type AssetBreakdownItem } from './types'
 import type { GoldPurity, MetalsValues } from '@/store/modules/metals.types'
 
@@ -30,8 +31,8 @@ export function metalBreakdown(
     const weight = values[key] ?? 0
     const purity = purityByKey[key]
     const silverPurity = silverByKey[key]
-    const fraction = purity ? GOLD_PURITY[purity] : (silverPurity ?? 100) / 100
-    const value = weight * fraction * (purity ? prices.gold : prices.silver)
+    const fraction = purity ? GOLD_PURITY[purity] : new Decimal(silverPurity ?? 100).div(100)
+    const value = new Decimal(weight).times(fraction).times(purity ? prices.gold : prices.silver).toNumber()
     const isExempt = key.endsWith('_regular')
     const isZakatable = hawlMet && !isExempt
     const amount = isZakatable ? value : 0

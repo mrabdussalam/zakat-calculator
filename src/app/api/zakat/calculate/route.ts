@@ -1,4 +1,5 @@
 import { calculateZakat, type Portfolio } from '@/lib/zakat'
+import { passiveFundBase } from '@/lib/assets/stocks'
 import { GOLD_PURITY } from '@/lib/assets/precious-metals'
 import type { GoldPurity } from '@/store/modules/metals.types'
 
@@ -55,7 +56,7 @@ function readPortfolio(body: unknown): Portfolio {
   const stockValue = n('stocks')
   const cryptoValue = n('crypto')
   const passiveValue = n('passive_stock_value')
-  const passiveBase = amount(values.passive_stock_zakatable ?? passiveValue * 0.30)
+  const passiveBase = amount(values.passive_stock_zakatable ?? passiveFundBase(passiveValue))
   if (passiveBase > passiveValue) throw new Error('Invalid passive stock amount')
 
   return {

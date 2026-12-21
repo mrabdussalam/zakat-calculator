@@ -20,7 +20,8 @@ import {
   TooltipContent,
   TooltipProvider
 } from "@/components/ui/tooltip"
-import { StockValues } from '@/lib/assets/stocks'
+import { passiveFundBase, type StockValues } from '@/lib/assets/stocks'
+import { sumAmounts } from '@/lib/utils/currency'
 import { Investment } from '@/lib/assets/types'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { cn, evaluateExpression } from '@/lib/utils'
@@ -375,7 +376,7 @@ export function PassiveInvestmentsTab({
 
   // Memoize total market value calculation
   const totalMarketValue = useMemo(() =>
-    investments.reduce((sum, inv) => sum + (inv.marketValue || 0), 0),
+    sumAmounts(investments.map(inv => inv.marketValue || 0)),
     [investments]
   )
 
@@ -397,7 +398,7 @@ export function PassiveInvestmentsTab({
   // Calculate zakatable value based on method
   const calculateZakatableValue = useCallback(() => {
     if (method === 'quick') {
-      return totalMarketValue * 0.3
+      return passiveFundBase(totalMarketValue)
     } else {
       const company_cash = Number(inputValues.company_cash || 0)
       const company_receivables = Number(inputValues.company_receivables || 0)
@@ -481,7 +482,7 @@ export function PassiveInvestmentsTab({
             id: inv.id,
             label: inv.name || 'Unnamed Investment',
             value: inv.marketValue,
-            zakatableValue: inv.marketValue * 0.3,
+            zakatableValue: passiveFundBase(inv.marketValue),
             percentage: totalMarketValue > 0 ? (inv.marketValue / totalMarketValue) * 100 : 0,
             isExempt: false,
             displayProperties: {
@@ -913,7 +914,7 @@ export function PassiveInvestmentsTab({
                   tooltip: "30% of market value is zakatable",
                   isExempt: false,
                   isZakatable: true,
-                  zakatable: inv.marketValue * 0.3
+                  zakatable: passiveFundBase(inv.marketValue)
                 })) : 
                 [{
                   label: "Company Financial Assets",

@@ -562,7 +562,8 @@ export default function DashboardPage() {
                   variants={innerVariants}
                   className="h-full"
                 >
-                  <div className="px-6 pb-8">
+                  {/* Keep the scroll area's intrinsic width from clipping the summary table. */}
+                  <div className="px-6 pb-8 [contain:inline-size]">
                     <div className="rounded-3xl border border-gray-100 bg-white p-6">
                       <Summary
                         currency={state.currency}

@@ -8,6 +8,8 @@
 - Weights stay in grams when the display unit changes. Jewelry and investment gold have separate purities. Silver fineness is configurable. Accessible and restricted retirement balances use separate editable percentages. Restricted funds default to deferred.
 - Adding shares increases the existing position. Crypto entries can be removed separately and manual refresh bypasses the short quote cache. Additional search and quote sources cover supported international exchanges, Berkshire share classes and Litecoin.
 - Cash, metals, stocks and crypto use rates derived from a shared USD table. Missing currencies are supplemented from another feed. Backup conversions are flagged.
+- Payment calculations now use decimal arithmetic for half-cent cases. With nisab met, $1,288.60 of qualifying assets yields $32.22. Regression tests cover deductions, passive investments, retirement rates, metal weights, many small holdings, CSV exports and distribution totals.
+- The Summary table keeps its original maximum column widths and adjusts the spacing around amounts when the panel narrows. The final column stays reachable by scrolling within the table if the columns cannot fit together (#33).
 
 ### Help and privacy
 
@@ -17,7 +19,11 @@ The request limits are per server process. A multi-instance deployment needs a s
 
 ### Verification
 
-The production build, TypeScript checks and 288 automated tests passed. Simulated browser checks covered dashboard and input behavior, unit changes, retirement controls, Help, reset confirmation, crypto removal and currency warnings. Live provider checks used synthetic inputs. Visual testing in a full browser and deployment verification remain outstanding.
+The local and PR builds each passed 298 tests, TypeScript checks and a production build. Lint completed with the same 100 warnings as before the stress test.
+
+- Each isolated build handled 10,000 local calculation requests at up to 20 concurrent requests. All 9,000 valid results agreed with the expected amounts and all 1,000 invalid submissions returned HTTP 400. The 95th percentile was 22 ms on this machine.
+- Chrome checks covered 15 viewport widths from 320 to 1,920 pixels, including expanded nisab at 390 and 540 pixels. Rapid edits, saved balances, tab and metal unit transitions, retirement inputs, CSV export and reset passed.
+- Simulated outages covered metals, stocks, crypto and exchange rates. With a simulated provider, the Help endpoint accepted eight of 64 simultaneous questions from one client and rate-limited the remaining 56. These tests did not load-test external services or a deployed site.
 
 ## 2026-12-20 · Shared eligibility and zakat calculations
 

@@ -1,3 +1,4 @@
+import { DUE_COLUMN, VALUE_COLUMN } from "../constants"
 import { formatCurrency } from "@/lib/utils"
 import { ChevronDown, ChevronRight, Info } from "lucide-react"
 import { AssetBreakdown } from "../types"
@@ -125,13 +126,13 @@ export function AssetRow({
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-4 text-xs flex-shrink-0">
-            <span className="w-[100px] sm:w-[140px] text-right text-gray-900">
+            <span className={`${VALUE_COLUMN} text-gray-900`}>
               {formatCurrency(total, currency)}
             </span>
-            <span className="hidden sm:block w-[140px] text-right text-gray-900">
+            <span className={`hidden sm:block ${VALUE_COLUMN} text-gray-900`}>
               {formatCurrency(displayZakatableAmount, currency)}
             </span>
-            <span className="w-[80px] sm:w-[100px] text-right text-gray-900">
+            <span className={`${DUE_COLUMN} text-gray-900`}>
               {formatCurrency(zakatDue, currency)}
             </span>
           </div>
