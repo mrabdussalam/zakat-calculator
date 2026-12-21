@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useCallback, useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form/input'
@@ -416,6 +417,7 @@ export function CashCalculator({
   initialValues = {},
   initialHawlMet = true
 }: CashCalculatorProps) {
+  const t = useTranslations('cash')
   const {
     cashValues,
     setCashValue,
@@ -629,7 +631,7 @@ export function CashCalculator({
           <section className="w-full">
             <FAQ
               title="Cash Holdings"
-              description="Enter all your cash and cash-equivalent holdings. Include any money that's easily accessible."
+              description={t('entryGuidance')}
               items={ASSET_FAQS.cash}
               defaultOpen={false}
             />

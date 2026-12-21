@@ -12,7 +12,6 @@ export interface AssetRowProps {
   title: string
   total: number
   breakdown: AssetBreakdown
-  hawlMet: boolean
   currency: string
   assetType: keyof typeof ASSET_COLORS
   totalAssets: number
@@ -25,7 +24,6 @@ export function AssetRow({
   title,
   total,
   breakdown,
-  hawlMet,
   currency,
   assetType,
   totalAssets,
@@ -124,9 +122,6 @@ export function AssetRow({
               <span className="text-xs text-gray-500 flex-shrink-0">
                 {displayPercentage}%
               </span>
-              {!hawlMet && (
-                <span className="hidden sm:inline-block text-xs text-amber-600 flex-shrink-0">({t('hawlNotMet')})</span>
-              )}
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-4 text-xs flex-shrink-0">
@@ -158,8 +153,6 @@ export function AssetRow({
             <AssetDetails
               items={breakdown.items}
               currency={currency}
-              hawlMet={hawlMet}
-              isDebtRow={isDebtRow}
             />
           </motion.div>
         )}

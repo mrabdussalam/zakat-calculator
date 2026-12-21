@@ -1,6 +1,5 @@
 'use client'
 
-import { HawlStatus } from '@/components/ui/hawl-status'
 import { CashCalculator } from '@/components/calculators/cash/CashCalculator'
 import { PersonalJewelryForm } from '@/components/calculators/precious-metals/PersonalJewelryForm'
 import { StockCalculator } from '@/components/calculators/stocks/StockCalculator'
@@ -186,7 +185,7 @@ const MemoizedCalculatorSummary = memo(({ currency = 'USD' }: { currency?: strin
                       <p className="text-sm">
                         Only assets that:<br />
                         • Meet nisab threshold<br />
-                        • Held for one lunar year<br />
+                        • Included by you for this zakat year<br />
                         • Not for regular personal use
                       </p>
                     </TooltipContent>
@@ -250,19 +249,6 @@ export function Calculator({
     }
   }, [selectedAsset, currency, onUpdateValues])
 
-  const handleHawlUpdate = useCallback((hawlMet: boolean) => {
-    onHawlUpdate(hawlMet)
-
-    // Track hawl status update
-    if (selectedAsset) {
-      trackEvent({
-        ...AnalyticsEvents.HAWL_UPDATE,
-        assetType: selectedAsset,
-        label: hawlMet ? 'met' : 'not_met'
-      })
-    }
-  }, [selectedAsset, onHawlUpdate])
-
   const handleAssetSelect = useCallback((asset: string) => {
     onAssetSelect(asset)
 
@@ -309,7 +295,7 @@ export function Calculator({
   const commonProps = {
     currency,
     onUpdateValues: handleUpdateValues,
-    onHawlUpdate: handleHawlUpdate,
+    onHawlUpdate,
     onCalculatorChange: handleAssetSelect,
     onOpenSummary,
     initialValues,
@@ -351,12 +337,6 @@ export function Calculator({
         variants={slideAnimation}
         className="w-full max-w-full overflow-hidden"
       >
-        <HawlStatus
-          className="mb-6 rounded-xl bg-gray-50 px-4 py-3"
-          isHawlMet={initialHawlMet}
-          onChange={handleHawlUpdate}
-          receivables={selectedAsset === 'debt'}
-        />
         {renderCalculator()}
       </motion.div>
     </AnimatePresence>

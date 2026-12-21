@@ -1,7 +1,7 @@
 import { POST } from '@/app/api/zakat/calculate/route'
 import { calculateZakat } from '@/lib/zakat'
 import { buildZakatCsv } from '@/lib/zakatCsv'
-import { useZakatStore } from '@/store/zakatStore'
+import { restoreDashboardBalances, useZakatStore } from '@/store/zakatStore'
 
 const prices = { gold: 100, silver: 2, currency: 'USD' }
 const silverNisab = 1224.72
@@ -189,4 +189,36 @@ test('a single holding exactly at silver nisab qualifies without truncating the 
   expect(initial.getBreakdown().combined).toMatchObject({ meetsNisab: true, zakatDue: 21.12 })
   initial.setMetalsValue('silver_investment', 612.35)
   expect(initial.getBreakdown().combined).toMatchObject({ meetsNisab: false, zakatDue: 0 })
+})
+
+test('saved exclusions cannot silently suppress new entries and balances survive the transition', () => {
+  const saved = {
+    cashHawlMet: false, debtHawlMet: false, stockHawlMet: false, cryptoHawlMet: false,
+    retirementHawlMet: false, realEstateHawlMet: false, metalsHawlMet: false,
+    cashValues: { ...initial.cashValues, savings_account: 7000 },
+    debtValues: { ...initial.debtValues, receivables: 500, short_term_liabilities: 1000 }
+  }
+  const restored = restoreDashboardBalances(saved, useZakatStore.getState())
+  expect(restored.needsBalanceReview).toBe(true)
+  expect(restored.cashValues).toEqual(saved.cashValues)
+  expect(restored.debtValues).toEqual(saved.debtValues)
+  expect(restored).toMatchObject({
+    cashHawlMet: true, debtHawlMet: true, stockHawlMet: true, cryptoHawlMet: true,
+    retirementHawlMet: true, realEstateHawlMet: true, metalsHawlMet: true
+  })
+  useZakatStore.setState(restored)
+  expect(initial.getBreakdown().combined).toMatchObject({ zakatableValue: 6500, zakatDue: 162.5 })
+  initial.setCashValue('savings_account', 5000)
+  expect(initial.getBreakdown().combined.zakatDue).toBe(112.5)
+  const reviewed = { ...useZakatStore.getState(), needsBalanceReview: false }
+  expect(restoreDashboardBalances(reviewed, initial).needsBalanceReview).toBe(false)
+  expect(restoreDashboardBalances(undefined, initial).needsBalanceReview).toBe(false)
+})
+
+test('the export reports entered amounts without asserting that an entire category met Hawl', () => {
+  initial.setCashValue('cash_on_hand', 7000)
+  const csv = buildZakatCsv(useZakatStore.getState())
+  expect(csv).not.toContain('Hawl')
+  expect(csv).toContain('Cash & Bank,Cash On Hand,7000.00,7000.00,175.00,USD')
+  expect(csv).toContain('Summary,Total,7000.00,7000.00,175.00,USD')
 })

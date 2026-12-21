@@ -123,19 +123,8 @@ export function useDashboardState({ onNisabUpdate }: UseDashboardStateProps = {}
     // This callback is kept to preserve the prop contract.
   }, [])
 
-  const handleHawlUpdate = useCallback((met: boolean) => {
-    const current = useZakatStore.getState()
-    if (getHawlFromStore(selectedAsset, current) === met) return
-    switch (selectedAsset) {
-      case 'cash': return current.setCashHawlMet(met)
-      case 'precious-metals': return current.setMetalsHawl(met)
-      case 'stocks': return current.setStockHawl(met)
-      case 'retirement': return current.setRetirementHawlMet(met)
-      case 'real-estate': return current.setRealEstateHawlMet(met)
-      case 'crypto': return current.setCryptoHawl(met)
-      case 'debt': return current.setDebtHawlMet(met)
-    }
-  }, [selectedAsset])
+  // The form interface still includes this callback. The entered amount is the user's selection.
+  const handleHawlUpdate = useCallback(() => {}, [])
 
   // Handle nisab update
   const handleNisabUpdate = useCallback((amount: number) => {

@@ -114,6 +114,8 @@
     "thresholdReached": "Your assets meet the nisab threshold of {threshold}.",
     "thresholdGap": "You need {amount} more to reach nisab.",
     "thresholdMinimum": "You need at least {threshold} in assets to reach nisab.",
+    "reviewBalances": "Some saved categories were previously excluded. Review those balances and enter only the amounts you want to include.",
+    "dismissReview": "Dismiss",
     "previousPrices": "Using previous or backup prices for {symbols}. Check these holdings before using the total.",
     "offlineMode": "Live metal prices are unavailable. Check the backup prices before using this estimate.",
     "offlineModeGeneric": "Using local metal price data for nisab calculations. Live prices unavailable.",
@@ -184,6 +186,7 @@
     "crypto": "Cryptocurrencies"
   },
   "cash": {
+    "entryGuidance": "Enter the cash you’re including for zakat this year. If only part of a balance qualifies, enter just that amount.",
     "title": "Cash & Cash Equivalents",
     "categories": {
       "cashOnHand": {

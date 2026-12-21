@@ -87,7 +87,7 @@ export function PropertyForSaleTab({
                 <p className="text-sm text-red-500">{errors.property_for_sale_value}</p>
               )}
               <p className="text-xs text-gray-500">
-                Zakat is due on the full market value of properties actively listed for sale if Hawl is met
+                Enter the market value of the portion you’re including for zakat this year.
               </p>
             </div>
           )}

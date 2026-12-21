@@ -14,11 +14,9 @@ interface AssetDetailsProps {
     isLiability?: boolean
   }>
   currency: string
-  hawlMet: boolean
-  isDebtRow?: boolean
 }
 
-export function AssetDetails({ items, currency, hawlMet, isDebtRow }: AssetDetailsProps) {
+export function AssetDetails({ items, currency }: AssetDetailsProps) {
   return (
     <div className="pl-[58px] pr-2 pb-2 pt-1">
       <motion.div

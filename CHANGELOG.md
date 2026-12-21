@@ -6,14 +6,14 @@ The dashboard, CSV, distribution planner and `POST /api/zakat/calculate` now use
 
 - **Nisab and payment.** The calculator compares net qualifying wealth with the lower value of 85 g of gold or 612.36 g of silver. It shows zero due below nisab and charges 2.5% on the full qualifying balance at or above nisab. Qualifying balances remain visible below the threshold.
 - **Exemptions and debts.** Primary homes, personal-use metals, locked retirement funds and other exempt balances stay out of the eligibility check. The calculation counts net rent, eligible retirement funds and qualifying receivables. It deducts short-term debt and the annual portion of long-term debt once, even if receivables have not completed Hawl.
-- **Hawl.** A switch controls the lunar-year requirement for each category. The debt switch applies to receivables. Existing settings are preserved, and new categories retain the previous default of Hawl met.
+- **Mixed balances.** Enter the portion you’re including for this zakat year. For example, if $7,000 of a $10,000 cash balance qualifies, enter $7,000. The dashboard no longer asks for a single Hawl decision for a whole category. Older saves retain their amounts and show a review reminder if a category was excluded. The CSV omits the Hawl status column. Explicit API settings remain supported.
 - **Totals.** Each category, expanded row and CSV entry follows the portfolio decision. Deductions appear as negative contributions when zakat is due. Preset distribution amounts reconcile to cents.
 
 With test prices of $100 per gram of gold and $2 per gram of silver, the threshold is $1,224.72. A cash balance of $1,224.71 owes $0, the threshold balance owes $30.62, and $5,000 owes $125 if Hawl is met. Adding $4,000 of deductible payments to that last example reduces the qualifying balance to $1,000 and the amount due to $0.
 
 ### Verification
 
-Production builds and all 238 automated tests passed in the Replit copy and the GitHub-based checkout. A simulated browser with fixed metal quotes confirmed the dashboard, API, CSV and distribution planner agree for balances below and above nisab. Boundary checks covered the exact threshold, the cent below it, Hawl changes, debt deductions, collectible receivables and an exempt primary home.
+Production builds and all 240 automated tests passed in the Replit copy and the GitHub-based checkout. A simulated browser with fixed metal quotes confirmed the dashboard, API, CSV and distribution planner agree for balances below and above nisab. Boundary checks covered the exact threshold, the cent below it, Hawl changes, debt deductions, collectible receivables and an exempt primary home. Additional checks confirmed that a saved exclusion triggers a review reminder, the entered balance counts, and the reminder stays dismissed after reload.
 
 ### Calculation API
 

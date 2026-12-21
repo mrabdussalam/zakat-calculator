@@ -5,7 +5,7 @@ import { NisabStatus } from "./NisabStatus"
 import { AssetDistribution } from "./AssetDistribution"
 import { BreakdownTable } from "./BreakdownTable"
 import { adaptMetalsBreakdown } from "./utils"
-import { AssetBreakdownWithHawl } from "./types"
+import { SummaryCategory } from "./types"
 import { trackEvent, AnalyticsEvents } from '@/lib/analytics'
 import { useEffect } from 'react'
 
@@ -13,8 +13,7 @@ export function Summary({ currency }: { currency: string }) {
   const t = useTranslations('summary')
   const {
     getBreakdown, stockValues, cryptoValues, metalsPreferences,
-    cashHawlMet, metalsHawlMet, stockHawlMet, retirementHawlMet,
-    realEstateHawlMet, cryptoHawlMet, debtHawlMet
+    needsBalanceReview
   } = useZakatStore()
 
   const oldQuotes = [
@@ -47,15 +46,13 @@ export function Summary({ currency }: { currency: string }) {
   const totalAssets = combined.totalValue
 
   // Prepare asset breakdowns with consistent format
-  const assetBreakdowns: Record<string, AssetBreakdownWithHawl> = {
+  const assetBreakdowns: Record<string, SummaryCategory> = {
     cash: {
       total: cash.total,
-      hawlMet: cashHawlMet,
       breakdown: cash
     },
     metals: {
       total: metals.total,
-      hawlMet: metalsHawlMet,
       breakdown: adaptMetalsBreakdown(
         metals,
         metalsPreferences?.weightUnit || 'gram',
@@ -64,27 +61,22 @@ export function Summary({ currency }: { currency: string }) {
     },
     stocks: {
       total: stocks.total,
-      hawlMet: stockHawlMet,
       breakdown: stocks
     },
     retirement: {
       total: retirement.total,
-      hawlMet: retirementHawlMet,
       breakdown: retirement
     },
     realEstate: {
       total: realEstate.total,
-      hawlMet: realEstateHawlMet,
       breakdown: realEstate
     },
     crypto: {
       total: crypto.total,
-      hawlMet: cryptoHawlMet,
       breakdown: crypto
     },
     debt: {
       total: debt.total,
-      hawlMet: debtHawlMet,
       breakdown: debt
     }
   }
@@ -92,6 +84,14 @@ export function Summary({ currency }: { currency: string }) {
   return (
     <div className="h-full flex flex-col">
       <div className="flex-none space-y-6">
+        {needsBalanceReview && (
+          <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p>{t('reviewBalances')}</p>
+            <button type="button" className="mt-1 underline" onClick={() => useZakatStore.setState({ needsBalanceReview: false })}>
+              {t('dismissReview')}
+            </button>
+          </div>
+        )}
         <TotalHeader
           totalAssets={totalAssets}
           breakdown={breakdown}

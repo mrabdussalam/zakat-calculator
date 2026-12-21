@@ -211,7 +211,7 @@ export function CryptoCalculator({
         items={[
           {
             question: "How is cryptocurrency Zakat calculated?",
-            answer: "Cryptocurrency Zakat is calculated at 2.5% of the total market value when Hawl is met."
+            answer: "Enter the quantity you’re including for zakat this year. Its market value counts toward nisab."
           },
           {
             question: "What cryptocurrencies are supported?",

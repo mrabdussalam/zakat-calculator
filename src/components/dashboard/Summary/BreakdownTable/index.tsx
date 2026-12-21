@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { formatCurrency } from "@/lib/utils"
-import { AssetBreakdownWithHawl } from "../types"
+import { SummaryCategory } from "../types"
 import { TableHeader } from "./TableHeader"
 import { AssetRow } from "./AssetRow"
 import { TotalRow } from "./TotalRow"
@@ -17,7 +17,7 @@ interface BreakdownTableProps {
     zakatable: number
     zakatDue: number
   }
-  assetBreakdowns: Record<string, AssetBreakdownWithHawl>
+  assetBreakdowns: Record<string, SummaryCategory>
 }
 
 export function BreakdownTable({
@@ -76,7 +76,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.cashBank')}
                   total={assetBreakdowns.cash?.total || 0}
                   breakdown={assetBreakdowns.cash?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.cash?.hawlMet || false}
                   currency={currency}
                   assetType="cash"
                   totalAssets={totalAssets}
@@ -90,7 +89,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.preciousMetals')}
                   total={assetBreakdowns.metals?.total || 0}
                   breakdown={assetBreakdowns.metals?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.metals?.hawlMet || false}
                   currency={currency}
                   assetType="precious-metals"
                   totalAssets={totalAssets}
@@ -104,7 +102,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.stocks')}
                   total={assetBreakdowns.stocks?.total || 0}
                   breakdown={assetBreakdowns.stocks?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.stocks?.hawlMet || false}
                   currency={currency}
                   assetType="stocks"
                   totalAssets={totalAssets}
@@ -118,7 +115,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.retirement')}
                   total={assetBreakdowns.retirement?.total || 0}
                   breakdown={assetBreakdowns.retirement?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.retirement?.hawlMet || false}
                   currency={currency}
                   assetType="retirement"
                   totalAssets={totalAssets}
@@ -132,7 +128,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.realEstate')}
                   total={assetBreakdowns.realEstate?.total || 0}
                   breakdown={assetBreakdowns.realEstate?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.realEstate?.hawlMet || false}
                   currency={currency}
                   assetType="real-estate"
                   totalAssets={totalAssets}
@@ -146,7 +141,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.crypto')}
                   total={assetBreakdowns.crypto?.total || 0}
                   breakdown={assetBreakdowns.crypto?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.crypto?.hawlMet || false}
                   currency={currency}
                   assetType="crypto"
                   totalAssets={totalAssets}
@@ -160,7 +154,6 @@ export function BreakdownTable({
                   title={t('assetBreakdown.debt')}
                   total={assetBreakdowns.debt?.total || 0}
                   breakdown={assetBreakdowns.debt?.breakdown || emptyBreakdown}
-                  hawlMet={assetBreakdowns.debt?.hawlMet || false}
                   currency={currency}
                   assetType="debt"
                   totalAssets={totalAssets}

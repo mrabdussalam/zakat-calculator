@@ -154,6 +154,7 @@ export interface ZakatBreakdown {
 export interface ZakatState extends CashSlice, MetalsSlice, StocksSlice, RetirementSlice, RealEstateSlice, CryptoSlice, NisabSlice, DistributionSlice, DebtSlice {
   // Core properties
   currency: string
+  needsBalanceReview?: boolean
 
   // Reset functions
   reset: () => void

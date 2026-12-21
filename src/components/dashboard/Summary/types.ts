@@ -1,8 +1,7 @@
 import { AssetBreakdown } from '@/lib/assets/types'
 export type { AssetBreakdown }
 
-export interface AssetBreakdownWithHawl {
+export interface SummaryCategory {
   total: number
-  hawlMet: boolean
   breakdown?: AssetBreakdown
 }

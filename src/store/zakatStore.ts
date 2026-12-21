@@ -16,6 +16,7 @@ import { DEFAULT_HAWL_STATUS } from './constants'
 // Initial state
 const initialState: Partial<ZakatState> = {
   currency: 'USD', // Default currency
+  needsBalanceReview: false,
   metalsValues: {
     gold_regular: 0,
     gold_regular_purity: '24K',
@@ -193,6 +194,21 @@ export const hydratePersistedData = (persistedState: any, initialState: any): an
     return initialState;
   }
 };
+
+// Older saves could disable an entire category. Keep its entries but never let
+// a hidden switch exclude those amounts. Explicit API settings are independent.
+export function restoreDashboardBalances(saved: unknown, current: ZakatState): ZakatState {
+  const state = { ...current, ...(saved as Partial<ZakatState>) }
+  const flags = [
+    'cashHawlMet', 'metalsHawlMet', 'stockHawlMet', 'retirementHawlMet',
+    'realEstateHawlMet', 'cryptoHawlMet', 'debtHawlMet'
+  ] as const
+  for (const key of flags) {
+    if (state[key] === false) state.needsBalanceReview = true
+    state[key] = true
+  }
+  return state
+}
 
 // Create the store
 export const useZakatStore = create<ZakatState>()(
@@ -562,13 +578,14 @@ export const useZakatStore = create<ZakatState>()(
                 allocations: state.allocations,
                 distributionMode: state.distributionMode,
                 // Exclude nisab data from manual persistence
-                currency: state.currency
+                currency: state.currency,
+                needsBalanceReview: state.needsBalanceReview
               };
 
               // Manually save to localStorage
               const storageValue = JSON.stringify({
                 state: partialState,
-                version: 0,
+                version: 1,
                 timestamp: Date.now()
               });
 
@@ -601,6 +618,7 @@ export const useZakatStore = create<ZakatState>()(
     {
       name: 'zakat-store',
       version: 1,
+      merge: restoreDashboardBalances,
       // Improved storage configuration for Next.js with SSR
       storage: typeof window !== 'undefined'
         ? createJSONStorage(() => ({
