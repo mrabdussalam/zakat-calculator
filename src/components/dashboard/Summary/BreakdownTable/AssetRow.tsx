@@ -67,26 +67,8 @@ export function AssetRow({
     }
   }
 
-  // Calculate zakatable amount and zakat due based on hawl status
-  const zakatableAmount = hawlMet ? breakdown.zakatable : 0
-  const zakatDue = hawlMet ? breakdown.zakatDue : 0
-
-  // Debt row special handling
+  const { zakatable: displayZakatableAmount, zakatDue } = breakdown
   const isDebtRow = assetType === 'debt'
-
-  let displayZakatableAmount = zakatableAmount;
-  if (isDebtRow && breakdown.items && Object.keys(breakdown.items).length > 0) {
-    const receivablesItem = Object.entries(breakdown.items).find(([key, item]) =>
-      key === 'receivables' || item.label === 'Money Owed to You'
-    );
-    if (receivablesItem && receivablesItem[1]) {
-      if (hawlMet && !isNegativeTotal) {
-        displayZakatableAmount = total;
-      } else {
-        displayZakatableAmount = 0;
-      }
-    }
-  }
 
   return (
     <div>

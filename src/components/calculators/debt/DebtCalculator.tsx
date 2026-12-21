@@ -10,7 +10,7 @@ import { evaluateExpression } from '@/lib/utils'
 import { FAQ } from '@/components/ui/faq'
 import { ASSET_FAQS } from '@/config/faqs'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
-import { DebtCalculatorProps, DebtCategory } from './types'
+import { DebtCalculatorProps, DebtCategory, DebtKey } from './types'
 import { FAQItem } from '@/config/faqs'
 import { validateDebtValues } from '@/lib/validation/debt'
 
@@ -40,21 +40,9 @@ export function DebtCalculator({
     currency,
     onUpdateValues,
     onCalculatorChange,
-    onOpenSummary,
-    initialValues,
-    initialHawlMet
+    onOpenSummary
 }: DebtCalculatorProps) {
-    // Get store as any type to bypass TypeScript errors
-    const store = useZakatStore() as any
-
-    // Access debt-related properties
-    const {
-        debtValues,
-        debtHawlMet,
-        setDebtValue,
-        setDebtHawlMet,
-        resetDebtValues
-    } = store
+    const { debtValues, setDebtValue } = useZakatStore()
 
     // Local state for input values
     const [inputValues, setInputValues] = useState<Record<string, number | string>>({})
@@ -84,12 +72,7 @@ export function DebtCalculator({
 
             setInputValues(initialInputs)
         }
-
-        // Set Hawl to true by default
-        if (!initialHawlMet && !debtHawlMet) {
-            setDebtHawlMet(true)
-        }
-    }, [isHydrated, debtValues, initialHawlMet, debtHawlMet, setDebtHawlMet])
+    }, [isHydrated, debtValues])
 
     // Handle store resets
     const handleStoreReset = useCallback(() => {
@@ -128,7 +111,7 @@ export function DebtCalculator({
             }))
 
             // Update store
-            setDebtValue(key, numericValue)
+            setDebtValue(key as DebtKey, numericValue)
 
             // Clear error if exists
             if (errors[key]) {

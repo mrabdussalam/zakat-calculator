@@ -19,11 +19,11 @@ interface RealEstateValues {
 
   // Property for Sale
   property_for_sale_value?: number
-  property_for_sale_active?: number // 1 for active, 0 for inactive
+  property_for_sale_active?: number | boolean // 1 for active, 0 for inactive
 
   // Vacant Land
   vacant_land_value?: number
-  vacant_land_sold?: number // 1 for sold, 0 for not sold
+  vacant_land_sold?: number | boolean // 1 for sold, 0 for not sold
   sale_price?: number
 }
 
@@ -37,38 +37,14 @@ export const realEstate: AssetType = {
 
     const primaryResidenceValue = safeCalculate(values.primary_residence_value)
     const rentalIncome = safeCalculate(values.rental_income)
-    const propertyForSaleValue = safeCalculate(values.property_for_sale_value)
-    const vacantLandValue = safeCalculate(values.vacant_land_value)
+    const propertyForSaleValue = values.property_for_sale_active ? safeCalculate(values.property_for_sale_value) : 0
+    const vacantLandValue = safeCalculate(values.vacant_land_sold ? values.sale_price : values.vacant_land_value)
 
     return primaryResidenceValue + rentalIncome + propertyForSaleValue + vacantLandValue
   },
 
-  calculateZakatable: (values: RealEstateValues, _prices: undefined, hawlMet: boolean): number => {
-    if (!values || !hawlMet) return 0
-
-    // Rental income is zakatable (after expenses)
-    const rentalIncome = safeCalculate(values.rental_income)
-    const rentalExpenses = safeCalculate(values.rental_expenses)
-    const netRentalIncome = Math.max(0, rentalIncome - rentalExpenses)
-    const rentalZakatable = hawlMet ? netRentalIncome : 0
-
-    // Property for sale is zakatable if actively listed
-    const propertyForSaleValue = safeCalculate(values.property_for_sale_value)
-    const isPropertyForSaleActive = typeof values.property_for_sale_active === 'boolean'
-      ? values.property_for_sale_active
-      : values.property_for_sale_active === 1
-    const propertyForSaleZakatable = hawlMet && isPropertyForSaleActive ? propertyForSaleValue : 0
-
-    // Vacant land is zakatable if sold during the year
-    const vacantLandValue = safeCalculate(values.vacant_land_value)
-    const isVacantLandSold = typeof values.vacant_land_sold === 'boolean'
-      ? values.vacant_land_sold
-      : values.vacant_land_sold === 1
-    const salePrice = safeCalculate(values.sale_price)
-    const vacantLandZakatable = hawlMet && isVacantLandSold ? salePrice : 0
-
-    return rentalZakatable + propertyForSaleZakatable + vacantLandZakatable
-  },
+  calculateZakatable: (values: RealEstateValues, prices: undefined, hawlMet: boolean): number =>
+    realEstate.getBreakdown(values, prices, hawlMet).zakatable,
 
   getBreakdown: (values: RealEstateValues, _prices: undefined, hawlMet: boolean, currency: string = 'USD'): AssetBreakdown => {
     if (!values) {
@@ -91,7 +67,7 @@ export const realEstate: AssetType = {
     const rentalZakatDue = rentalZakatable * ZAKAT_RATE
 
     // Property for Sale
-    const propertyForSaleValue = safeCalculate(values.property_for_sale_value)
+    const propertyForSaleValue = values.property_for_sale_active ? safeCalculate(values.property_for_sale_value) : 0
     const isPropertyForSaleActive = typeof values.property_for_sale_active === 'boolean'
       ? values.property_for_sale_active
       : values.property_for_sale_active === 1
@@ -99,7 +75,7 @@ export const realEstate: AssetType = {
     const propertyForSaleZakatDue = propertyForSaleZakatable * ZAKAT_RATE
 
     // Vacant Land
-    const vacantLandValue = safeCalculate(values.vacant_land_value)
+    const vacantLandValue = safeCalculate(values.vacant_land_sold ? values.sale_price : values.vacant_land_value)
     const isVacantLandSold = typeof values.vacant_land_sold === 'boolean'
       ? values.vacant_land_sold
       : values.vacant_land_sold === 1
@@ -108,7 +84,7 @@ export const realEstate: AssetType = {
     const vacantLandZakatDue = vacantLandZakatable * ZAKAT_RATE
 
     // Calculate totals
-    const total = primaryResidenceValue + rentalIncome + propertyForSaleValue + vacantLandValue
+    const total = realEstate.calculateTotal(values)
     const zakatable = rentalZakatable + propertyForSaleZakatable + vacantLandZakatable
     const zakatDue = zakatable * ZAKAT_RATE
 
@@ -146,7 +122,7 @@ export const realEstate: AssetType = {
         isZakatable: hawlMet && isVacantLandSold,
         zakatable: vacantLandZakatable,
         zakatDue: vacantLandZakatDue,
-        label: 'Vacant Land',
+        label: isVacantLandSold ? 'Vacant Land (Sold)' : 'Vacant Land',
         tooltip: isVacantLandSold
           ? `Land was sold for ${formatCurrency(salePrice, currency)}`
           : 'Land has not been sold'

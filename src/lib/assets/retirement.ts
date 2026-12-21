@@ -1,14 +1,12 @@
 /**
  * Retirement Calculator - Calculates Zakat on retirement accounts
- * - 401(k) accounts: Only withdrawable amount is zakatable (after tax and penalties)
- * - IRAs: If accessible (over 59½), full amount is zakatable; otherwise net after penalties
- * - Roth accounts: Full amount of contributions is zakatable
- * - Employer match: Only vested portions are considered for Zakat
+ * - Traditional accounts use their net amount after estimated taxes and penalties.
+ * - Pension and Roth balances are excluded under the existing calculator rules.
+ * - Withdrawn amounts are already net.
  * - Accounts are zakatable if hawl requirement is met
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
 import { AssetType, AssetBreakdown, AssetBreakdownItem, ZAKAT_RATE, safeCalculate } from './types'
-import { formatCurrency } from '@/lib/utils/currency'
 import { RetirementValues } from '@/store/types'
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -76,45 +74,15 @@ export const retirement: AssetType = {
       }
     }
 
-    // Traditional accounts (accessible funds)
-    const traditional401k = safeCalculate(values.traditional_401k)
-    const traditionalIRA = safeCalculate(values.traditional_ira)
-    const traditionalTotal = traditional401k + traditionalIRA
-    const traditionalZakatable = hawlMet ? traditionalTotal : 0
-    const traditionalZakatDue = traditionalZakatable * ZAKAT_RATE
-
-    // Roth accounts
-    const roth401k = safeCalculate(values.roth_401k)
-    const rothIRA = safeCalculate(values.roth_ira)
-    const rothTotal = roth401k + rothIRA
-    const rothZakatable = 0 // Roth accounts are exempt
-    const rothZakatDue = 0
-
-    // Pension (locked funds)
+    const traditionalTotal = safeCalculate(values.traditional_401k) + safeCalculate(values.traditional_ira)
+    const rothTotal = safeCalculate(values.roth_401k) + safeCalculate(values.roth_ira)
     const pension = safeCalculate(values.pension)
-    const pensionZakatable = 0 // Pension is exempt as it's locked
-    const pensionZakatDue = 0
-
-    // Other retirement (withdrawn amounts)
     const otherRetirement = safeCalculate(values.other_retirement)
     const otherZakatable = hawlMet ? otherRetirement : 0
-    const otherZakatDue = otherZakatable * ZAKAT_RATE
-
-    // Calculate totals
-    const total = traditionalTotal + rothTotal + pension + otherRetirement
-
-    // Calculate net amount for accessible funds
-    const taxRate = 0.20 // 20% tax
-    const penaltyRate = 0.10 // 10% penalty
-    const taxAmount = traditionalTotal * taxRate
-    const penaltyAmount = traditionalTotal * penaltyRate
-    const netAmount = traditionalTotal - taxAmount - penaltyAmount
-
-    // Total zakatable is the net amount of accessible funds plus any withdrawn amounts
-    const zakatable = hawlMet ? (netAmount + otherZakatable) : 0
+    const total = retirement.calculateTotal(values)
+    const zakatable = retirement.calculateZakatable(values, undefined, hawlMet)
+    const netAmount = zakatable - otherZakatable
     const zakatDue = zakatable * ZAKAT_RATE
-
-    // Create breakdown with detailed information
     const items: Record<string, AssetBreakdownItem> = {}
 
     // Always add traditional accounts, even if zero
@@ -141,6 +109,15 @@ export const retirement: AssetType = {
         ? 'Funds are locked until retirement - Zakat is deferred'
         : 'No locked funds added yet',
       isExempt: true
+    }
+
+    if (rothTotal) items.roth_accounts = {
+      value: rothTotal, isZakatable: false, isExempt: true, zakatable: 0, zakatDue: 0,
+      label: 'Roth Accounts', tooltip: 'Exempt Roth accounts'
+    }
+    if (otherRetirement) items.other_retirement = {
+      value: otherRetirement, isZakatable: hawlMet, zakatable: otherZakatable, zakatDue: otherZakatable * ZAKAT_RATE,
+      label: 'Withdrawn Funds', tooltip: 'Net retirement funds already withdrawn'
     }
 
     return {

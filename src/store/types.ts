@@ -1,3 +1,4 @@
+import type { calculateZakat } from '@/lib/zakat'
 import { CashSlice } from './modules/cash'
 import { MetalsSlice } from './modules/metals'
 import { StocksSlice } from './modules/stocks'
@@ -167,21 +168,7 @@ export interface ZakatState extends CashSlice, MetalsSlice, StocksSlice, Retirem
   forcePersist: () => void
 
   // Breakdown
-  getBreakdown: () => {
-    cash: ReturnType<CashSlice['getCashBreakdown']>
-    metals: ReturnType<MetalsSlice['getMetalsBreakdown']>
-    stocks: ReturnType<StocksSlice['getStocksBreakdown']>
-    retirement: ReturnType<RetirementSlice['getRetirementBreakdown']>
-    realEstate: ReturnType<RealEstateSlice['getRealEstateBreakdown']>
-    crypto: ReturnType<CryptoSlice['getCryptoBreakdown']>
-    debt: ReturnType<DebtSlice['getDebtBreakdown']>
-    combined: {
-      totalValue: number
-      zakatableValue: number
-      zakatDue: number
-      meetsNisab: boolean
-    }
-  }
+  getBreakdown: () => ReturnType<typeof calculateZakat>
 }
 
 export type ZakatSlice = StateCreator<ZakatState, [["zustand/persist", unknown]], []>

@@ -1,4 +1,5 @@
 import { NISAB } from '@/lib/constants'
+import { nisabThresholds } from '@/lib/zakat'
 import { getMetalQuote } from '@/lib/services/metalQuotes'
 
 export async function GET(request: Request) {
@@ -12,10 +13,9 @@ export async function GET(request: Request) {
 
   try {
     const quote = await getMetalQuote(currency, params.get('refresh') === 'true')
-    const gold = quote.gold * NISAB.GOLD.GRAMS
-    const silver = quote.silver * NISAB.SILVER.GRAMS
+    const { thresholds: { gold, silver }, nisabValue } = nisabThresholds(quote.gold, quote.silver)
     return Response.json({
-      nisabThreshold: Math.min(gold, silver),
+      nisabThreshold: nisabValue,
       thresholds: { gold, silver },
       currency,
       timestamp: quote.lastUpdated,

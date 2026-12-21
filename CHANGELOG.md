@@ -1,5 +1,26 @@
 # Change log
 
+## 2026-12-20 · Shared eligibility and zakat calculations
+
+The dashboard, CSV, distribution planner and `POST /api/zakat/calculate` now use the same calculation for all seven asset categories. Personal balances stay in the browser when using the dashboard.
+
+- **Nisab and payment.** The calculator compares net qualifying wealth with the lower value of 85 g of gold or 612.36 g of silver. It shows zero due below nisab and charges 2.5% on the full qualifying balance at or above nisab. Qualifying balances remain visible below the threshold.
+- **Exemptions and debts.** Primary homes, personal-use metals, locked retirement funds and other exempt balances stay out of the eligibility check. The calculation counts net rent, eligible retirement funds and qualifying receivables. It deducts short-term debt and the annual portion of long-term debt once, even if receivables have not completed Hawl.
+- **Hawl.** A switch controls the lunar-year requirement for each category. The debt switch applies to receivables. Existing settings are preserved, and new categories retain the previous default of Hawl met.
+- **Totals.** Each category, expanded row and CSV entry follows the portfolio decision. Deductions appear as negative contributions when zakat is due. Preset distribution amounts reconcile to cents.
+
+With test prices of $100 per gram of gold and $2 per gram of silver, the threshold is $1,224.72. A cash balance of $1,224.71 owes $0, the threshold balance owes $30.62, and $5,000 owes $125 if Hawl is met. Adding $4,000 of deductible payments to that last example reduces the qualifying balance to $1,000 and the amount due to $0.
+
+### Verification
+
+Production builds and all 238 automated tests passed in the Replit copy and the GitHub-based checkout. A simulated browser with fixed metal quotes confirmed the dashboard, API, CSV and distribution planner agree for balances below and above nisab. Boundary checks covered the exact threshold, the cent below it, Hawl changes, debt deductions, collectible receivables and an exempt primary home.
+
+### Calculation API
+
+The original `values`, `metalPrices` and boolean `hawlMet` request fields are supported. Prices must be positive and expressed per gram in the same currency as all amounts. The optional `currency` defaults to USD. The response includes the net balance in `zakatableAmount`, the threshold in `nisabThreshold`, and the payment in `zakatDue`.
+
+The flat `values` object also accepts active stock and crypto market values as `stocks` and `crypto`, `passive_stock_value` with optional `passive_stock_zakatable` (default 30%), `total_dividend_earnings`, `fund_value`, `is_passive_fund`, retirement and real estate fields, `receivables`, `short_term_liabilities` and `long_term_liabilities_annual`. For individual category settings, send `hawlMet` as an object using `cash`, `metals`, `stocks`, `retirement`, `real_estate`, `crypto` and `debt`. Omitted categories default to true.
+
 ## 2026-12-20 · Market prices and dashboard summary
 
 ### What changed
@@ -13,6 +34,6 @@
 
 The production build, TypeScript checks and 219 automated tests passed. Local checks covered gold and silver, AAPL, MSFT, BRK-B, SHOP.TO, SPY, VOO, BTC, ETH, SOL, DOGE, LINK, USDC and SHIB. A simulated browser test checked saved holdings, a manual stock price, the summary totals and the metal refresh button. Quote availability and delays vary by provider.
 
-### Known calculation issue
+### Calculation issue resolved in the following update
 
-This update leaves the existing eligibility rules unchanged. The dashboard and CSV can show 2.5% due below nisab. The dashboard eligibility check also omits debt and receivable adjustments and can count an exempt home. The separate `/api/zakat/calculate` endpoint checks cash against the gold threshold. For example, with a full lunar year completed and $5,000 in cash between the silver and gold thresholds, the dashboard shows $125 due and that endpoint returns $0. Verify eligibility independently before using a result.
+The original pricing update left different eligibility checks in the dashboard and calculation API. The shared calculation update above resolves that mismatch.

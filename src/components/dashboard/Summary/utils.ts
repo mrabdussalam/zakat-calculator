@@ -66,45 +66,6 @@ export function adaptMetalsBreakdown(
   }
 }
 
-export function adaptRealEstateBreakdown(breakdown: {
-  total: number
-  zakatable: number
-  zakatDue: number
-  items: Record<string, {
-    value: number
-    isZakatable?: boolean
-    isExempt?: boolean
-    label: string
-    tooltip?: string
-    zakatable?: number
-  }>
-}, currency: string = 'USD'): AssetBreakdown {
-  // Transform real estate items to standard format
-  const adaptedItems = Object.entries(breakdown.items).reduce((acc, [key, item]) => {
-    const isZakatable = item.isZakatable ?? (!item.isExempt)
-    const zakatable = item.zakatable ?? (isZakatable ? item.value : 0)
-    const zakatDue = zakatable * 0.025 // 2.5% Zakat rate
-
-    acc[key] = {
-      value: item.value,
-      isZakatable,
-      zakatable,
-      zakatDue,
-      label: item.label,
-      tooltip: item.tooltip || (item.isExempt ? 'Exempt from Zakat' : `${item.label}: ${item.value.toLocaleString('en-US', { style: 'currency', currency })}`),
-      isExempt: item.isExempt
-    }
-    return acc
-  }, {} as AssetBreakdown['items'])
-
-  return {
-    total: breakdown.total,
-    zakatable: breakdown.zakatable,
-    zakatDue: breakdown.zakatDue,
-    items: adaptedItems
-  }
-}
-
 export function adaptEmptyBreakdown(total: number): AssetBreakdown {
   return {
     total,

@@ -6,7 +6,7 @@
  * - Converts all crypto values to local currency for calculation
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
-import { AssetType, AssetBreakdown, ZAKAT_RATE } from './types'
+import { AssetType, AssetBreakdown, ZAKAT_RATE, safeCalculate } from './types'
 import { CryptoValues } from '@/store/types'
 
 export const crypto: AssetType = {
@@ -16,15 +16,15 @@ export const crypto: AssetType = {
 
   calculateTotal: (values: CryptoValues): number => {
     if (!values || !Array.isArray(values.coins)) return 0
+    if (!values.coins.length) return safeCalculate(values.total_value)
     return values.coins.reduce((sum, coin) => sum + (coin.marketValue || 0), 0)
   },
 
   calculateZakatable: (values: CryptoValues, _prices: unknown, hawlMet: boolean): number => {
-    if (!hawlMet || !values || !Array.isArray(values.coins)) return 0
-    return values.coins.reduce((sum, coin) => sum + (coin.marketValue || 0), 0)
+    return hawlMet ? crypto.calculateTotal(values) : 0
   },
 
-  getBreakdown: (values: CryptoValues, _prices: unknown, hawlMet: boolean): AssetBreakdown => {
+  getBreakdown: (values: CryptoValues, _prices: unknown, hawlMet: boolean, currency = 'USD'): AssetBreakdown => {
     if (!values || !Array.isArray(values.coins)) {
       return {
         total: 0,
@@ -44,7 +44,7 @@ export const crypto: AssetType = {
       }
     }
 
-    const total = values.coins.reduce((sum, coin) => sum + (coin.marketValue || 0), 0)
+    const total = crypto.calculateTotal(values)
     const zakatable = hawlMet ? total : 0
     const zakatDue = zakatable * ZAKAT_RATE
 
@@ -61,7 +61,7 @@ export const crypto: AssetType = {
       acc[symbol].quantity += coin.quantity
       acc[symbol].marketValue += coin.marketValue
       return acc
-    }, {} as Record<string, { quantity: number; marketValue: number; currentPrice: number }>)
+    }, Object.create(null) as Record<string, { quantity: number; marketValue: number; currentPrice: number }>)
 
     const items: Record<string, {
       value: number
@@ -76,13 +76,13 @@ export const crypto: AssetType = {
     // If no coins, add a default item
     if (Object.keys(aggregatedCoins).length === 0) {
       items.cryptocurrency = {
-        value: 0,
-        isZakatable: false,
-        zakatable: 0,
-        zakatDue: 0,
+        value: total,
+        isZakatable: hawlMet && total > 0,
+        zakatable,
+        zakatDue,
         label: 'Cryptocurrency',
-        tooltip: 'No cryptocurrencies added yet',
-        percentage: 0
+        tooltip: total > 0 ? 'Total cryptocurrency value' : 'No cryptocurrencies added yet',
+        percentage: total > 0 ? 100 : 0
       }
     } else {
       // Create items from aggregated coins
@@ -98,7 +98,7 @@ export const crypto: AssetType = {
           label: `${symbol} (${data.quantity} coins)`,
           tooltip: `${data.quantity} ${symbol} at ${data.currentPrice.toLocaleString('en-US', {
             style: 'currency',
-            currency: 'USD'
+            currency, maximumFractionDigits: 10
           })} each`,
           percentage: total > 0 ? (data.marketValue / total) * 100 : 0
         }

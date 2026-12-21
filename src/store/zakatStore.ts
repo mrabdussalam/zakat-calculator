@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { calculateZakat } from '@/lib/zakat'
 import { persist, createJSONStorage, PersistOptions } from 'zustand/middleware'
 import { ZakatState } from './types'
 import { createCashSlice } from './modules/cash'
@@ -521,52 +522,7 @@ export const useZakatStore = create<ZakatState>()(
           }
         },
 
-        // Get complete breakdown
-        getBreakdown: () => {
-          const state = get()
-          const debtBreakdown = state.getDebtBreakdown()
-          const totalReceivables = state.getTotalReceivables()
-          const totalLiabilities = state.getTotalLiabilities()
-
-          const totalValue =
-            state.getTotalCash() +
-            state.getMetalsTotal() +
-            state.getTotalStocks() +
-            state.getRetirementTotal() +
-            state.getRealEstateTotal() +
-            state.getTotalCrypto() +
-            totalReceivables -
-            totalLiabilities
-
-          const rawZakatableValue = Math.max(0,
-            state.getTotalZakatableCash() +
-            state.getMetalsZakatable() +
-            state.getTotalZakatableStocks() +
-            state.getRetirementZakatable() +
-            state.getRealEstateZakatable() +
-            state.getTotalZakatableCrypto() +
-            debtBreakdown.zakatable
-          )
-
-          // Safety cap: zakatable can never exceed total assets
-          const zakatableValue = Math.min(rawZakatableValue, Math.max(0, totalValue))
-
-          return {
-            cash: state.getCashBreakdown(),
-            metals: state.getMetalsBreakdown(),
-            stocks: state.getStocksBreakdown(),
-            retirement: state.getRetirementBreakdown(),
-            realEstate: state.getRealEstateBreakdown(),
-            crypto: state.getCryptoBreakdown(),
-            debt: debtBreakdown,
-            combined: {
-              totalValue,
-              zakatableValue,
-              zakatDue: zakatableValue * 0.025,
-              meetsNisab: state.getNisabStatus()
-            }
-          }
-        },
+        getBreakdown: () => calculateZakat(get()),
 
         // Manual persist function to force saving to localStorage
         forcePersist: () => {

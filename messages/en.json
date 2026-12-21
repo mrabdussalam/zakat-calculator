@@ -378,6 +378,7 @@
     }
   },
   "hawl": {
+    "receivables": "Have you held these receivables for a full lunar year? Deductible payments still reduce your balance.",
     "label": "Hawl Status",
     "met": "Hawl Met",
     "notMet": "Hawl Not Met",

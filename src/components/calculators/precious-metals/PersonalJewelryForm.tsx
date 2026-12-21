@@ -53,7 +53,6 @@ const GOLD_PURITY_OPTIONS = [
 export function PersonalJewelryForm({
   currency,
   onUpdateValues,
-  onHawlUpdate,
   onCalculatorChange,
   onOpenSummary,
   initialValues = {},
@@ -97,7 +96,6 @@ export function PersonalJewelryForm({
     metalsValues,
     metalsHawlMet,
     setMetalsValue,
-    setMetalsHawl,
     getMetalsTotal,
     getMetalsZakatable,
     getMetalsBreakdown
@@ -115,12 +113,6 @@ export function PersonalJewelryForm({
 
   // Add state for individual purity levels
   const [itemPurityLevels, setItemPurityLevels] = useState<Record<string, '24K' | '22K' | '21K' | '18K'>>({});
-
-  // Always set hawl to true
-  useEffect(() => {
-    setMetalsHawl(true);
-    onHawlUpdate(true);
-  }, [setMetalsHawl, onHawlUpdate]);
 
   // Initialize with values from the store
   useEffect(() => {

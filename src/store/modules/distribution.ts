@@ -192,11 +192,11 @@ export const createDistributionSlice: StateCreator<ZakatState, [], [], Distribut
 
             const categoryCount = ASNAF_CATEGORIES.length
             const equalPercentage = 100 / categoryCount
-            const equalAmount = totalZakat / categoryCount
+            const cents = Math.round(totalZakat * 100)
 
-            const newAllocations = ASNAF_CATEGORIES.reduce<Record<string, DistributionAllocation>>((acc, category) => {
+            const newAllocations = ASNAF_CATEGORIES.reduce<Record<string, DistributionAllocation>>((acc, category, index) => {
                 acc[category.id] = {
-                    amount: equalAmount,
+                    amount: (Math.floor(cents / categoryCount) + (index < cents % categoryCount ? 1 : 0)) / 100,
                     percentage: equalPercentage,
                     notes: get().allocations[category.id]?.notes || ''
                 }
@@ -215,9 +215,16 @@ export const createDistributionSlice: StateCreator<ZakatState, [], [], Distribut
 
             if (totalZakat <= 0) return
 
+            let percentageSoFar = 0
+            let allocatedCents = 0
+            const cents = Math.round(totalZakat * 100)
             const newAllocations = Object.entries(SCHOLAR_DISTRIBUTION).reduce<Record<string, DistributionAllocation>>((acc, [category, percentage]) => {
+                percentageSoFar += percentage
+                const nextCents = Math.round(cents * percentageSoFar / 100)
+                const amount = (nextCents - allocatedCents) / 100
+                allocatedCents = nextCents
                 acc[category] = {
-                    amount: (percentage / 100) * totalZakat,
+                    amount,
                     percentage,
                     notes: get().allocations[category]?.notes || ''
                 }
@@ -249,10 +256,11 @@ export const createDistributionSlice: StateCreator<ZakatState, [], [], Distribut
         getDistributionSummary: () => {
             const { getBreakdown } = get()
             const totalZakat = getBreakdown().combined.zakatDue
-            const allocations = get().allocations
+            // A previous plan must not report money allocated against a zero obligation.
+            const allocations = totalZakat > 0 ? get().allocations : initialAllocations
 
-            const totalAllocated = Object.values(allocations).reduce((sum: number, allocation: DistributionAllocation) => sum + allocation.amount, 0)
-            const remaining = (totalZakat as number) - totalAllocated
+            const totalAllocated = Math.round(Object.values(allocations).reduce((sum, entry) => sum + entry.amount, 0) * 100) / 100
+            const remaining = Math.round((totalZakat - totalAllocated) * 100) / 100
             const isComplete = Math.abs(remaining) < 0.01 // Allow for small rounding errors
 
             return {

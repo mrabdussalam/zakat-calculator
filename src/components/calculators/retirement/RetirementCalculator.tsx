@@ -47,7 +47,8 @@ export function RetirementCalculator({
     setRetirementValue,
     retirementHawlMet,
     setRetirementHawlMet,
-    getRetirementBreakdown
+    getRetirementBreakdown,
+    getBreakdown
   } = useZakatStore()
 
   // Add a state to track if store has been hydrated
@@ -85,7 +86,7 @@ export function RetirementCalculator({
 
   // Use the validated breakdown
   const breakdown = validatedBreakdown()
-  const zakatDue = breakdown?.zakatDue || 0
+  const zakatDue = getBreakdown().retirement.zakatDue
 
   // State for fund accessibility
   const [accessibility, setAccessibility] = useState<'accessible' | 'restricted'>('restricted')
@@ -145,11 +146,6 @@ export function RetirementCalculator({
       });
     }
   }, [isHydrated, retirementValues, retirementHawlMet, setRetirementHawlMet, onHawlUpdate, onUpdateValues])
-
-  // Set hawl met to true since retirement is always considered to have met hawl
-  useEffect(() => {
-    setRetirementHawlMet(true)
-  }, [setRetirementHawlMet])
 
   // Sync initial values from store - only run after hydration is complete
   useEffect(() => {
@@ -645,7 +641,7 @@ export function RetirementCalculator({
               title="Retirement Account Summary"
               description="Review your retirement account details and calculated Zakat."
               sections={summaryItems}
-              hawlMet={true}
+              hawlMet={retirementHawlMet}
               zakatAmount={zakatDue}
               currency={currency}
               footnote={accessibility === 'accessible' ? {

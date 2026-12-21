@@ -123,11 +123,19 @@ export function useDashboardState({ onNisabUpdate }: UseDashboardStateProps = {}
     // This callback is kept to preserve the prop contract.
   }, [])
 
-  // No-op: calculators already write directly to Zustand store
-  const handleHawlUpdate = useCallback((_hawlMet: boolean) => {
-    // Intentionally empty — calculators write to Zustand directly.
-    // This callback is kept to preserve the prop contract.
-  }, [])
+  const handleHawlUpdate = useCallback((met: boolean) => {
+    const current = useZakatStore.getState()
+    if (getHawlFromStore(selectedAsset, current) === met) return
+    switch (selectedAsset) {
+      case 'cash': return current.setCashHawlMet(met)
+      case 'precious-metals': return current.setMetalsHawl(met)
+      case 'stocks': return current.setStockHawl(met)
+      case 'retirement': return current.setRetirementHawlMet(met)
+      case 'real-estate': return current.setRealEstateHawlMet(met)
+      case 'crypto': return current.setCryptoHawl(met)
+      case 'debt': return current.setDebtHawlMet(met)
+    }
+  }, [selectedAsset])
 
   // Handle nisab update
   const handleNisabUpdate = useCallback((amount: number) => {

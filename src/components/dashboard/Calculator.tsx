@@ -1,5 +1,6 @@
 'use client'
 
+import { HawlStatus } from '@/components/ui/hawl-status'
 import { CashCalculator } from '@/components/calculators/cash/CashCalculator'
 import { PersonalJewelryForm } from '@/components/calculators/precious-metals/PersonalJewelryForm'
 import { StockCalculator } from '@/components/calculators/stocks/StockCalculator'
@@ -282,8 +283,6 @@ export function Calculator({
     }
   }, [selectedAsset])
 
-  const { getBreakdown } = useZakatStore()
-
   useEffect(() => {
     console.log('Calculator received props:', {
       selectedAsset,
@@ -352,6 +351,12 @@ export function Calculator({
         variants={slideAnimation}
         className="w-full max-w-full overflow-hidden"
       >
+        <HawlStatus
+          className="mb-6 rounded-xl bg-gray-50 px-4 py-3"
+          isHawlMet={initialHawlMet}
+          onChange={handleHawlUpdate}
+          receivables={selectedAsset === 'debt'}
+        />
         {renderCalculator()}
       </motion.div>
     </AnimatePresence>

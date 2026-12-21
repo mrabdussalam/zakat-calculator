@@ -90,11 +90,11 @@ export function TotalHeader({ totalAssets, breakdown, nisabStatus, currency }: T
                 transition={{ duration: 0.15 }}
                 className="text-green-600"
               >
-                {formatCurrency(breakdown.combined.zakatDue, currency)}
+                {nisabStatus.nisabValue > 0 ? formatCurrency(breakdown.combined.zakatDue, currency) : '—'}
               </motion.span>
             </div>
             <div className="text-xs sm:text-sm text-gray-500">
-              {!isZakatDue ? t('belowNisab') : t('eligibleAssets')}
+              {nisabStatus.nisabValue > 0 && (isZakatDue ? t('eligibleAssets') : t('belowNisab'))}
             </div>
           </div>
         </div>
