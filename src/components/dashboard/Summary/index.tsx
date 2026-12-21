@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl'
 import { useZakatStore } from "@/store/zakatStore"
-import { Explain } from '@/components/assistant/Explain'
 import { TotalHeader } from "./TotalHeader"
 import { NisabStatus } from "./NisabStatus"
 import { AssetDistribution } from "./AssetDistribution"
@@ -84,7 +83,7 @@ export function Summary({ currency }: { currency: string }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+    <div className="h-full flex flex-col">
       <div className="flex-none space-y-6">
         {needsBalanceReview && (
           <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -100,8 +99,6 @@ export function Summary({ currency }: { currency: string }) {
           nisabStatus={nisabStatus}
           currency={currency}
         />
-
-        <Explain result={breakdown} />
 
         <NisabStatus
           noQualifyingBalance={noQualifyingBalance}

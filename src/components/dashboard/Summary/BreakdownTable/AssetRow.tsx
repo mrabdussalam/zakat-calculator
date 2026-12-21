@@ -1,5 +1,4 @@
-import { Amounts } from './Amounts'
-import styles from './breakdown.module.css'
+import { formatCurrency } from "@/lib/utils"
 import { ChevronDown, ChevronRight, Info } from "lucide-react"
 import { AssetBreakdown } from "../types"
 import { AssetDetails } from "./AssetDetails"
@@ -82,9 +81,9 @@ export function AssetRow({
         tabIndex={hasDetails ? 0 : undefined}
         aria-expanded={hasDetails ? isExpanded : undefined}
       >
-        <div className={styles.row}>
+        <div className="flex justify-between text-sm">
           <div className="flex items-center min-w-0">
-            <div className="w-5 shrink-0">
+            <div className="w-8 flex-shrink-0 flex items-center justify-center">
               <motion.div
                 initial={false}
                 animate={{ rotate: isExpanded ? 0 : -90 }}
@@ -96,12 +95,12 @@ export function AssetRow({
                 )} />
               </motion.div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <div
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: color }}
               />
-              <span className="text-sm text-gray-900">{title}</span>
+              <span className="text-gray-900 truncate">{title}</span>
               {isDebtRow && (
                 <TooltipProvider>
                   <Tooltip>
@@ -125,7 +124,17 @@ export function AssetRow({
               </span>
             </div>
           </div>
-          <Amounts total={total} base={displayZakatableAmount} due={zakatDue} currency={currency} />
+          <div className="flex items-center gap-2 sm:gap-4 text-xs flex-shrink-0">
+            <span className="w-[100px] sm:w-[140px] text-right text-gray-900">
+              {formatCurrency(total, currency)}
+            </span>
+            <span className="hidden sm:block w-[140px] text-right text-gray-900">
+              {formatCurrency(displayZakatableAmount, currency)}
+            </span>
+            <span className="w-[80px] sm:w-[100px] text-right text-gray-900">
+              {formatCurrency(zakatDue, currency)}
+            </span>
+          </div>
         </div>
       </div>
 

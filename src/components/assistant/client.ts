@@ -39,13 +39,14 @@ export async function sendRequest(input: AssistantRequest, signal: AbortSignal) 
 
 export async function streamAnswer(response: Response, update: (part: AnswerPart) => void) {
   if (!response.body) throw new Error('Missing stream')
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
   let buffer = ''
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) throw new Error('Incomplete reply')
-      buffer += value
+      buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
       for (const line of lines) {

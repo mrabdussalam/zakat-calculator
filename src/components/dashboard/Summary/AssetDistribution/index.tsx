@@ -52,7 +52,7 @@ export function AssetDistribution({ assetValues, totalAssets }: AssetDistributio
                   className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full flex-shrink-0"
                   style={{ backgroundColor: ASSET_COLORS[type as keyof typeof ASSET_COLORS] }}
                 />
-                <span className="min-w-0 text-xs text-gray-500">
+                <span className="text-[10px] sm:text-xs text-gray-500 truncate">
                   {ASSET_DISPLAY_NAMES[type as keyof typeof ASSET_DISPLAY_NAMES]} ({percentage}%)
                 </span>
               </div>

@@ -416,7 +416,7 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* Main Layout */}
-        <div className="w-full h-full grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.15fr)] md:grid-cols-[auto_minmax(0,1fr)] grid-cols-[100%] transition-all duration-200">
+        <div className="w-full h-full grid lg:grid-cols-[auto_minmax(500px,1fr)_minmax(400px,1.5fr)] md:grid-cols-[auto_1fr] grid-cols-[100%] transition-all duration-200">
           {/* Left Column - Asset Selection */}
           <motion.div
             variants={innerVariants}
@@ -468,7 +468,7 @@ export default function DashboardPage() {
           <motion.div
             variants={innerVariants}
             className={cn(
-              "min-h-0 min-w-0 border-l border-gray-100 lg:pt-0 pt-16 w-full transition-all duration-200",
+              "min-h-0 border-l border-gray-100 lg:pt-0 pt-16 w-full transition-all duration-200",
               isCollapsed ? "lg:pl-6" : "lg:pl-0"
             )}
           >
@@ -522,7 +522,7 @@ export default function DashboardPage() {
                 variants={innerVariants}
                 className="p-6 flex-none"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center justify-between">
                   <h2 className="section-title">{t('summary')}</h2>
                   <div className="flex items-center gap-2">
                     {/* Temporarily commented out until testing is complete
@@ -557,10 +557,19 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </motion.div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 xl:px-6">
-                <div className="rounded-3xl border border-gray-100 bg-white p-4 xl:p-6">
-                  <Summary currency={state.currency} />
-                </div>
+              <div className="flex-1 min-h-0">
+                <MotionScrollArea
+                  variants={innerVariants}
+                  className="h-full"
+                >
+                  <div className="px-6 pb-8">
+                    <div className="rounded-3xl border border-gray-100 bg-white p-6">
+                      <Summary
+                        currency={state.currency}
+                      />
+                    </div>
+                  </div>
+                </MotionScrollArea>
               </div>
             </div>
           </motion.div>

@@ -6,7 +6,6 @@ import { SummaryCategory } from "../types"
 import { TableHeader } from "./TableHeader"
 import { AssetRow } from "./AssetRow"
 import { TotalRow } from "./TotalRow"
-import styles from './breakdown.module.css'
 import { useTranslations } from 'next-intl'
 
 interface BreakdownTableProps {
@@ -62,14 +61,14 @@ export function BreakdownTable({
   }, [assetBreakdowns])
 
   return (
-    <div className={styles.table}>
-      <div className="bg-gray-50 rounded-2xl p-2">
+    <div className="flex-1 min-w-0 mt-8 overflow-x-auto">
+      <div className="min-w-[310px] sm:min-w-[540px] bg-gray-50 rounded-2xl p-2">
         <TableHeader />
 
         <div className="bg-white rounded-xl overflow-hidden border border-gray-100 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)]">
           {/* Asset Categories Container */}
           <div className="divide-y divide-gray-100 p-2">
-
+              <div className="min-w-0 w-full">
                 {/* Cash */}
                 <AssetRow
                   title={t('assetBreakdown.cashBank')}
@@ -160,7 +159,7 @@ export function BreakdownTable({
                   isExpanded={expandedSections.debt}
                   onToggle={() => toggleSection('debt')}
                 />
-
+              </div>
           </div>
         </div>
 
@@ -173,4 +172,4 @@ export function BreakdownTable({
       </div>
     </div>
   )
-} 
+}

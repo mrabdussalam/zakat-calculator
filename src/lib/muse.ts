@@ -49,13 +49,14 @@ export function getExplanation(language: Language, signal: AbortSignal) {
 // Only forward the provider's visible text deltas. Never relay upstream headers,
 // prompts, errors, reasoning or metadata to the client.
 async function* visibleText(body: ReadableStream<Uint8Array>) {
-  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
   let buffer = ''
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) throw new Error('Incomplete stream')
-      buffer += value
+      buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
       for (const line of lines) {

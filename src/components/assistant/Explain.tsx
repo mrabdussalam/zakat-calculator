@@ -11,7 +11,22 @@ import { roundCurrency } from '@/lib/utils/currency'
 import { sendRequest, useAssistant } from './client'
 
 type Result = ReturnType<ZakatState['getBreakdown']>
-const cached = new Map<Language, Explanation>()
+// Templates have no portfolio data. Share an in-flight request across the desktop
+// and mobile panels and React's development remounts.
+const cached = new Map<Language, Promise<Explanation>>()
+function getCopy(language: Language) {
+  const existing = cached.get(language)
+  if (existing) return existing
+  const request = sendRequest({ mode: 'explain', language }, AbortSignal.timeout(30000))
+    .then(response => response.json())
+    .then(value => {
+      if (!validExplanation(value)) throw new Error('Invalid explanation')
+      return value
+    })
+  cached.set(language, request)
+  request.catch(() => cached.delete(language))
+  return request
+}
 const local = {
   en: {
     reached: 'Your qualifying balance of [BASE] meets the [LIMIT] nisab. Applying [RATE] to the full balance gives [DUE] in zakat.',
@@ -40,22 +55,15 @@ function explanationText(result: Result, template: Explanation) {
 function ExplanationBody({ result, language }: { result: Result; language: Language }) {
   const t = useTranslations('summary')
   const ru = language === 'ru'
-  const [copy, setCopy] = useState(() => cached.get(language))
+  const [copy, setCopy] = useState<Explanation>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (copy) return
-    const controller = new AbortController()
-    // No amounts, holdings or eligibility flags are sent. Numbers update locally even while open.
-    sendRequest({ mode: 'explain', language }, controller.signal)
-      .then(response => response.json())
-      .then(value => {
-        if (!validExplanation(value)) throw new Error('Invalid explanation')
-        cached.set(language, value)
-        setCopy(value)
-      })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
-  }, [language, copy])
+    let current = true
+    getCopy(language)
+      .then(value => { if (current) setCopy(value) })
+      .catch(() => { if (current) setFailed(true) })
+    return () => { current = false }
+  }, [language])
 
   const { cash, metals, stocks, retirement, realEstate, crypto, debt, combined, nisabStatus } = result
   const money = (value: number) => formatCurrency(value, nisabStatus.currency)

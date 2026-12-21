@@ -173,7 +173,7 @@ export function NisabStatus({ nisabStatus, currency, noQualifyingBalance }: Nisa
               {/* Nisab threshold breakdown */}
               <motion.div
                 variants={itemVariants}
-                className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3"
+                className="grid grid-cols-2 gap-3"
               >
                 <motion.div
                   className="rounded-lg p-3 bg-white/50 backdrop-blur-sm"
@@ -181,7 +181,7 @@ export function NisabStatus({ nisabStatus, currency, noQualifyingBalance }: Nisa
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('goldNisab')}
                   </div>
-                  <div className="font-medium text-gray-700">
+                  <div className="font-medium text-gray-700 [overflow-wrap:anywhere]">
                     {formatCurrency(thresholds.gold, currency)}
                   </div>
                 </motion.div>
@@ -191,7 +191,7 @@ export function NisabStatus({ nisabStatus, currency, noQualifyingBalance }: Nisa
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('silverNisab')}
                   </div>
-                  <div className="font-medium text-gray-700">
+                  <div className="font-medium text-gray-700 [overflow-wrap:anywhere]">
                     {formatCurrency(thresholds.silver, currency)}
                   </div>
                 </motion.div>
