@@ -2,12 +2,24 @@ import { StateCreator } from 'zustand'
 import { ZakatState } from '../types'
 import { ZAKAT_RATE } from '@/lib/constants'
 import { DEFAULT_HAWL_STATUS } from '../constants'
-import { getCryptoPrice, CryptoAPIError } from '@/lib/api/crypto'
+import { getCryptoQuote, CryptoAPIError } from '@/lib/api/crypto'
 import { roundCurrency } from '@/lib/utils/currency'
 import { CryptoSlice, CryptoValues, CryptoHolding } from './crypto.types'
 import { getFallbackRate } from '@/lib/constants/currency'
-import { FALLBACK_CRYPTO_PRICES as FALLBACK_PRICES } from '@/lib/constants/crypto'
-import { IS_REPLIT_CLIENT as IS_REPLIT } from '@/lib/utils/environment'
+
+function holding(symbol: string, quantity: number, quote: Awaited<ReturnType<typeof getCryptoQuote>>): CryptoHolding {
+  const marketValue = roundCurrency(quantity * quote.price)
+  return {
+    symbol, name: quote.name, coinId: quote.coinId, quantity, currentPrice: quote.price, marketValue,
+    zakatDue: roundCurrency(marketValue * ZAKAT_RATE), currency: quote.currency,
+    isFallback: quote.isFallback, source: quote.source, lastUpdated: quote.lastUpdated
+  }
+}
+
+function portfolio(coins: CryptoHolding[], hawlMet: boolean): CryptoValues {
+  const total = roundCurrency(coins.reduce((sum, coin) => sum + coin.marketValue, 0))
+  return { coins, total_value: total, zakatable_value: hawlMet ? total : 0 }
+}
 
 // Initial state
 const initialCryptoValues: CryptoValues = {
@@ -29,121 +41,22 @@ export const createCryptoSlice: StateCreator<
   lastError: null,
 
   // Actions
-  addCoin: async (symbol: string, quantity: number, currency: string = 'USD') => {
-    if (typeof quantity !== 'number' || !isFinite(quantity) || quantity < 0) {
-      set({
-        lastError: 'Invalid quantity. Please enter a valid positive number.'
-      })
-      return
-    }
-
+  addCoin: async (symbol, quantity, currency = get().currency) => {
+    symbol = symbol.trim().toUpperCase()
+    if (!Number.isFinite(quantity) || quantity <= 0) throw new CryptoAPIError('Enter a positive quantity.')
+    const startCurrency = get().currency
     set({ isLoading: true, lastError: null })
-
     try {
-      console.log(`Adding ${quantity} ${symbol} in ${currency}`);
-      const currentPrice = await getCryptoPrice(symbol, currency)
-
-      if (currentPrice === 0 && (symbol.toUpperCase() === 'BTC' || symbol.toUpperCase() === 'ETH')) {
-        console.warn(`Received zero price for ${symbol}, using fallback price`);
-        // Use fallback prices for major coins if API returns zero
-        const marketValue = roundCurrency(quantity * FALLBACK_PRICES[symbol.toUpperCase()]);
-        const zakatDue = roundCurrency(marketValue * ZAKAT_RATE);
-
-        set((state: ZakatState) => {
-          const newCoins = [...state.cryptoValues.coins, {
-            symbol: symbol.toUpperCase(),
-            quantity,
-            currentPrice: FALLBACK_PRICES[symbol.toUpperCase()],
-            marketValue,
-            zakatDue,
-            currency,
-            isFallback: true
-          }]
-
-          const total = roundCurrency(newCoins.reduce((sum: number, coin: CryptoHolding) => sum + coin.marketValue, 0))
-
-          return {
-            cryptoValues: {
-              ...state.cryptoValues,
-              coins: newCoins,
-              total_value: total,
-              zakatable_value: state.cryptoHawlMet ? total : 0
-            },
-            isLoading: false,
-            lastError: 'Using fallback price due to API issues'
-          }
-        });
-
-        return;
-      }
-
-      const marketValue = roundCurrency(quantity * currentPrice)
-      const zakatDue = roundCurrency(marketValue * ZAKAT_RATE)
-
-      set((state: ZakatState) => {
-        const newCoins = [...state.cryptoValues.coins, {
-          symbol: symbol.toUpperCase(),
-          quantity,
-          currentPrice: roundCurrency(currentPrice),
-          marketValue,
-          zakatDue,
-          currency
-        }]
-
-        const total = roundCurrency(newCoins.reduce((sum: number, coin: CryptoHolding) => sum + coin.marketValue, 0))
-
-        return {
-          cryptoValues: {
-            ...state.cryptoValues,
-            coins: newCoins,
-            total_value: total,
-            zakatable_value: state.cryptoHawlMet ? total : 0
-          },
-          isLoading: false, // Set loading state to false after successful operation
-          lastError: null
-        }
+      const quote = await getCryptoQuote(symbol, currency)
+      if (startCurrency !== get().currency) throw new CryptoAPIError('Currency changed. Please try again.')
+      set(state => {
+        const coins = state.cryptoValues.coins
+        const existing = coins.filter(c => c.symbol === symbol).reduce((sum, c) => sum + c.quantity, 0)
+        const next = [...coins.filter(c => c.symbol !== symbol), holding(symbol, existing + quantity, quote)]
+        return { cryptoValues: portfolio(next, state.cryptoHawlMet), isLoading: false }
       })
     } catch (error) {
-      console.error('Error adding coin:', error)
-
-      // For major coins, add with fallback price if API fails
-      if (symbol.toUpperCase() === 'BTC' || symbol.toUpperCase() === 'ETH') {
-        console.log(`Using fallback price for ${symbol} due to API error`);
-        const marketValue = roundCurrency(quantity * FALLBACK_PRICES[symbol.toUpperCase()]);
-        const zakatDue = roundCurrency(marketValue * ZAKAT_RATE);
-
-        set((state: ZakatState) => {
-          const newCoins = [...state.cryptoValues.coins, {
-            symbol: symbol.toUpperCase(),
-            quantity,
-            currentPrice: FALLBACK_PRICES[symbol.toUpperCase()],
-            marketValue,
-            zakatDue,
-            currency,
-            isFallback: true
-          }]
-
-          const total = roundCurrency(newCoins.reduce((sum: number, coin: CryptoHolding) => sum + coin.marketValue, 0))
-
-          return {
-            cryptoValues: {
-              ...state.cryptoValues,
-              coins: newCoins,
-              total_value: total,
-              zakatable_value: state.cryptoHawlMet ? total : 0
-            },
-            isLoading: false,
-            lastError: 'Using fallback price due to API issues'
-          }
-        });
-
-        return;
-      }
-
-      set({
-        isLoading: false, // Set loading state to false in case of error
-        lastError: error instanceof CryptoAPIError ? error.message : 'Failed to add coin'
-      })
+      set({ isLoading: false, lastError: error instanceof Error ? error.message : 'Failed to add coin' })
       throw error
     }
   },
@@ -186,70 +99,38 @@ export const createCryptoSlice: StateCreator<
     }))
   },
 
-  updatePrices: async (currency: string = 'USD') => {
+  updatePrices: async (currency = get().currency) => {
+    const startCurrency = get().currency
+    const symbols = new Set(get().cryptoValues.coins.map(coin => coin.symbol))
+    if (!symbols.size) return
     set({ isLoading: true, lastError: null })
-
-    const state = get()
-    const coins = state.cryptoValues.coins
-
-    if (!Array.isArray(coins) || coins.length === 0) {
-      set({ isLoading: false })
-      return
-    }
-
-    const failedUpdates: string[] = []
-    const updatedCoins = [...coins]
-
     try {
-      // Update each coin individually to handle failures gracefully
-      for (const coin of coins) {
+      const quotes = new Map<string, Awaited<ReturnType<typeof getCryptoQuote>>>()
+      for (const symbol of symbols) {
         try {
-          const currentPrice = await getCryptoPrice(coin.symbol, currency)
-          const marketValue = roundCurrency(coin.quantity * currentPrice)
-          const zakatDue = roundCurrency(marketValue * ZAKAT_RATE)
-
-          const index = updatedCoins.findIndex(c => c.symbol === coin.symbol)
-          if (index !== -1) {
-            updatedCoins[index] = {
-              ...coin,
-              currentPrice: roundCurrency(currentPrice),
-              marketValue,
-              zakatDue,
-              currency
-            }
+          quotes.set(symbol, await getCryptoQuote(symbol, currency))
+        } catch {
+          // Keep the last known price for this symbol and refresh the remaining coins.
+        }
+      }
+      if (get().currency !== startCurrency) return
+      const failed = new Set<string>()
+      set(state => {
+        const coins = state.cryptoValues.coins.map(coin => {
+          if (!symbols.has(coin.symbol)) return coin
+          const quote = quotes.get(coin.symbol)
+          if (!quote || (coin.coinId && coin.coinId !== quote.coinId) || (quote.isFallback && coin.currency === currency && coin.lastUpdated &&
+            Date.parse(coin.lastUpdated) > Date.parse(quote.lastUpdated))) {
+            failed.add(coin.symbol)
+            return { ...coin, isFallback: true }
           }
-        } catch (error) {
-          // If price update fails, keep existing price and track failure
-          console.error(`Failed to update price for ${coin.symbol}:`, error)
-          failedUpdates.push(coin.symbol)
-        }
-      }
-
-      // Calculate total after all updates
-      const total = roundCurrency(updatedCoins.reduce((sum: number, coin: CryptoHolding) => sum + coin.marketValue, 0))
-
-      // First update the state with new values
-      set((state: ZakatState) => ({
-        isLoading: false,
-        cryptoValues: {
-          coins: updatedCoins,
-          total_value: total,
-          zakatable_value: state.cryptoHawlMet ? total : 0
-        }
-      }))
-
-      // Then if there were any failures, throw an error
-      if (failedUpdates.length > 0) {
-        throw new CryptoAPIError(
-          `Could not update prices for: ${failedUpdates.join(', ')}. Previous prices retained.`
-        )
-      }
-
-    } catch (error) {
-      console.error('Failed to update crypto prices:', error)
+          return holding(coin.symbol, coin.quantity, quote)
+        })
+        return { cryptoValues: portfolio(coins, state.cryptoHawlMet) }
+      })
+      if (failed.size) throw new CryptoAPIError('Previous prices retained for ' + [...failed].join(', '))
+    } finally {
       set({ isLoading: false })
-      // Re-throw the error to be handled by the component
-      throw error instanceof Error ? error : new Error('Failed to update crypto prices')
     }
   },
 
@@ -313,7 +194,7 @@ export const createCryptoSlice: StateCreator<
 
       return {
         ...coin,
-        currentPrice: roundCurrency(convertedPrice),
+        currentPrice: convertedPrice,
         marketValue: roundCurrency(convertedMarketValue),
         zakatDue: roundCurrency(convertedZakatDue),
         currency: targetCurrency, // Update the currency property
@@ -399,8 +280,8 @@ export const createCryptoSlice: StateCreator<
             style: 'currency',
             currency: coin.currency || currentCurrency,
             minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          }).format(roundCurrency(coin.currentPrice))} each`,
+            maximumFractionDigits: 10
+          }).format(coin.currentPrice)} each`,
           percentage: total > 0 ? roundCurrency((coin.marketValue / total) * 100) : 0,
           isExempt: false
         }

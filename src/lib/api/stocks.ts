@@ -1,4 +1,3 @@
-import { getExchangeRate } from '@/lib/api/exchange-rates';
 import { StockPriceResponse } from '@/types/api';
 
 const BASE_URL = '/api/prices/stocks'
@@ -25,33 +24,8 @@ export class StockAPIError extends Error {
   }
 }
 
-// Cache for stock prices
-const priceCache = new Map<string, { price: number; timestamp: number }>();
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-
-// Helper function to check if a cached price is still valid
-function isCacheValid(symbol: string): boolean {
-  const cached = priceCache.get(symbol);
-  if (!cached) return false;
-  return Date.now() - cached.timestamp < CACHE_DURATION;
-}
-
-// Helper function to get cached price
-function getCachedPrice(symbol: string): number | null {
-  const cached = priceCache.get(symbol);
-  if (cached && isCacheValid(symbol)) {
-    return cached.price;
-  }
-  return null;
-}
-
-// Helper function to set cached price
-function setCachedPrice(symbol: string, price: number): void {
-  priceCache.set(symbol, {
-    price,
-    timestamp: Date.now()
-  });
-}
+const priceCache = new Map<string, { quote: StockPriceResponse; timestamp: number }>()
+const CACHE_DURATION = 5 * 60 * 1000
 
 // Helper function to clear cache
 export function clearStockPriceCache(): void {
@@ -65,28 +39,12 @@ export async function getStockPrice(
   forceRefresh: boolean = false
 ): Promise<StockPriceResponse> {
   try {
-    // Check cache first if not forcing refresh
-    if (!forceRefresh) {
-      const cachedPrice = getCachedPrice(symbol);
-      if (cachedPrice !== null) {
-        console.log(`Using cached price for ${symbol}: $${cachedPrice}`);
-        return {
-          symbol: symbol.toUpperCase(),
-          price: cachedPrice,
-          lastUpdated: new Date().toISOString(),
-          sourceCurrency: 'USD',
-          currency: currency !== 'USD' ? currency : 'USD',
-          source: 'cache'
-        };
-      }
-    }
-
-    // Single call to the server — the server tries Yahoo Finance, Alpha Vantage,
-    // IEX Cloud, and scraping fallbacks internally
-    console.log(`Fetching stock price for ${symbol} from server`);
-    const response = await fetch(
-      `${BASE_URL}?symbol=${encodeURIComponent(symbol)}&currency=${encodeURIComponent(currency)}`
-    );
+    symbol = symbol.trim().toUpperCase()
+    currency = currency.toUpperCase()
+    const key = symbol + ':' + currency
+    const cached = priceCache.get(key)
+    if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_DURATION) return cached.quote
+    const response = await fetch(`${BASE_URL}?${new URLSearchParams({ symbol, currency })}`, { cache: 'no-store' })
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -96,23 +54,12 @@ export async function getStockPrice(
 
     const data = await response.json();
 
-    if (!data.price || typeof data.price !== 'number') {
-      throw new StockAPIError(`No valid price returned for ${symbol}`, undefined, symbol);
+    if (!Number.isFinite(data.price) || data.price <= 0 || data.currency !== currency ||
+      data.symbol !== symbol || !Number.isFinite(Date.parse(data.lastUpdated))) {
+      throw new StockAPIError(`Invalid quote for ${symbol} in ${currency}`, undefined, symbol)
     }
-
-    console.log(`Stock price for ${symbol}: ${data.price} (source: ${data.source || 'unknown'})`);
-
-    // Cache the price (in the original currency — server already handles conversion)
-    setCachedPrice(symbol, data.price);
-
-    return {
-      symbol: data.symbol || symbol.toUpperCase(),
-      price: data.price,
-      lastUpdated: data.lastUpdated || new Date().toISOString(),
-      sourceCurrency: data.sourceCurrency || 'USD',
-      currency: data.currency || currency,
-      source: data.source || 'unknown'
-    };
+    priceCache.set(key, { quote: data, timestamp: Date.now() })
+    return data
   } catch (error) {
     console.error(`Error fetching stock price for ${symbol}:`, error);
     throw error;
@@ -128,7 +75,7 @@ export const getBatchStockPrices = async (symbols: string[], currency: string = 
     const batchSize = 5;
     for (let i = 0; i < symbols.length; i += batchSize) {
       const batch = symbols.slice(i, i + batchSize);
-      const promises = batch.map(symbol => getStockPrice(symbol, currency));
+      const promises = batch.map(symbol => getStockPrice(symbol, currency, true));
 
       // Wait for this batch to complete before proceeding
       const batchResults = await Promise.allSettled(promises);

@@ -1,1 +1,29 @@
-{"nisabThreshold":1512.53,"thresholds":{"gold":13648.45,"silver":1512.53},"currency":"USD","timestamp":"2026-02-16T00:00:00.000Z","metadata":{"calculatedThresholds":{"gold":{"price":160.57,"weight":85,"threshold":13648.45,"unit":"gram"},"silver":{"price":2.47,"weight":612.36,"threshold":1512.53,"unit":"gram"}},"usedMetalType":"silver","conversionFailed":false,"source":"fallback"}}
+{
+  "nisabThreshold": 850.9769508352841,
+  "thresholds": {
+    "gold": 10013.219994106898,
+    "silver": 850.9769508352841
+  },
+  "currency": "USD",
+  "timestamp": "2026-12-21T05:20:02Z",
+  "metadata": {
+    "calculatedThresholds": {
+      "gold": {
+        "price": 117.8025881659635,
+        "weight": 85,
+        "threshold": 10013.219994106898,
+        "unit": "gram"
+      },
+      "silver": {
+        "price": 1.3896677621583449,
+        "weight": 612.36,
+        "threshold": 850.9769508352841,
+        "unit": "gram"
+      }
+    },
+    "usedMetalType": "silver",
+    "conversionFailed": false,
+    "source": "fallback"
+  },
+  "source": "fallback"
+}

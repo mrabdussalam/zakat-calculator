@@ -1,0 +1,177 @@
+import { POST as batchPrices } from '@/app/api/prices/route'
+import { GET as metals } from '@/app/api/prices/metals/route'
+import { GET as nisab } from '@/app/api/nisab/route'
+import { GET as stocks } from '@/app/api/prices/stocks/route'
+import { GET as crypto } from '@/app/api/prices/crypto/route'
+import { FALLBACK_METAL_DATE } from '@/lib/constants/metals'
+import { FALLBACK_CRYPTO_DATES } from '@/lib/constants/crypto'
+import { clearStockPriceCache, getStockPrice } from '@/lib/api/stocks'
+import { useZakatStore } from '@/store/zakatStore'
+
+const initial = useZakatStore.getState()
+const request = (query: string) => new Request('http://localhost/api?' + query)
+const response = (value: unknown) => Promise.resolve(Response.json(value))
+const lastUpdated = '2026-02-10T12:00:00Z'
+
+beforeEach(() => {
+  clearStockPriceCache()
+  useZakatStore.setState(initial, true)
+})
+
+afterEach(() => jest.restoreAllMocks())
+
+test('an outage produces dated backup metal prices with a visible fallback flag', async () => {
+  jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'))
+  const quote = await (await metals(request('refresh=true'))).json()
+  expect(quote).toMatchObject({ isCache: true, isFallback: true, source: 'fallback', lastUpdated: FALLBACK_METAL_DATE })
+  await initial.fetchNisabData()
+  const state = useZakatStore.getState()
+  expect(state.metalPrices.source).toBe('fallback')
+  expect(state.metalPrices.lastUpdated.getTime()).toBe(Date.parse(FALLBACK_METAL_DATE))
+  expect(state.getNisabStatus().nisabValue).toBeCloseTo(quote.silver * 612.36, 8)
+})
+
+test('gold and silver per troy ounce produce the same unrounded thresholds in the API and dashboard', async () => {
+  const updatedAt = new Date(Date.now() - 120000).toISOString()
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(url =>
+    response({ price: String(url).endsWith('XAU') ? 3664.07 : 43.223499, updatedAt }))
+  const prices = await (await metals(request('currency=USD&refresh=true'))).json()
+  const result = await (await nisab(request('currency=USD'))).json()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(prices.lastUpdated).toBe(updatedAt)
+  expect(result.thresholds.gold).toBeCloseTo(3664.07 / 31.1034768 * 85, 8)
+  expect(result.nisabThreshold).toBeCloseTo(43.223499 / 31.1034768 * 612.36, 8)
+  expect(result.metadata.usedMetalType).toBe('silver')
+  fetch.mockImplementation(() => response(prices))
+  await initial.fetchNisabData()
+  expect(initial.getNisabStatus().nisabValue).toBe(result.nisabThreshold)
+})
+
+test('a Yahoo rate limit falls back to the exact Nasdaq listing', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(url => {
+    if (String(url).includes('api.nasdaq.com/api/quote/AAPL/')) return response({
+      data: { symbol: 'AAPL', primaryData: { lastSalePrice: '$1,231.125', lastTradeTimestamp: 'Dec 18, 2026 4:00 PM ET' } }
+    })
+    return Promise.resolve(new Response(null, { status: 429 }))
+  })
+  const result = await (await stocks(request('symbol=aapl'))).json()
+  expect(result).toMatchObject({ price: 1231.125, source: 'nasdaq', currency: 'USD' })
+})
+
+test('a Toronto listing in CAD does not receive a second USD conversion', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(() => response({
+    chart: { result: [{ meta: { symbol: 'SHOP.TO', regularMarketPrice: 238.01, currency: 'CAD' } }] }
+  }))
+  const result = await (await stocks(request('symbol=SHOP.TO&currency=CAD'))).json()
+  expect(result).toMatchObject({ price: 238.01, sourceCurrency: 'CAD', currency: 'CAD', conversionApplied: false })
+})
+
+test('a stock cache separates currencies and a forced refresh replaces the quote', async () => {
+  const quote = { symbol: 'AAPL', currency: 'USD', lastUpdated, price: 120 }
+  const fetch = jest.spyOn(global, 'fetch')
+    .mockImplementationOnce(() => response(quote))
+    .mockImplementationOnce(() => response({ ...quote, currency: 'EUR', price: 95 }))
+    .mockImplementationOnce(() => response({ ...quote, price: 123 }))
+  await getStockPrice('AAPL')
+  expect(await getStockPrice('aapl')).toMatchObject(quote)
+  expect((await getStockPrice('AAPL', 'EUR')).price).toBe(95)
+  expect((await getStockPrice('AAPL', 'USD', true)).price).toBe(123)
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+test('refresh updates successful symbols, marks failed ones and preserves manual prices', async () => {
+  const quote = { symbol: 'AAPL', currency: 'USD', lastUpdated, price: 120, source: 'nasdaq' }
+  const fetch = jest.spyOn(global, 'fetch')
+    .mockImplementationOnce(() => response(quote))
+    .mockImplementationOnce(() => response({ ...quote, symbol: 'MSFT' }))
+    .mockImplementationOnce(() => response({ ...quote, price: 135 }))
+    .mockRejectedValueOnce(new Error('unavailable'))
+  await initial.addActiveStock('AAPL', 2)
+  await initial.addActiveStock('MSFT', 3)
+  await initial.addActiveStock('PRIVATE', 1, 10)
+  await expect(initial.updateStockPrices()).rejects.toThrow('MSFT')
+  const [apple, microsoft, manual] = useZakatStore.getState().stockValues.activeStocks
+  expect(apple.marketValue).toBe(270)
+  expect(microsoft).toMatchObject({ marketValue: 360, isStale: true, lastUpdated })
+  expect(manual).toMatchObject({ source: 'manual', marketValue: 10 })
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+test('crypto quotes use provider time, keep sub-cent precision, and update the whole position', async () => {
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(() =>
+    response({ dogecoin: { usd: 0.00451234, last_updated_at: 1780000000 } }))
+  const quote = await (await crypto(request('symbol=DOGE'))).json()
+  expect(quote.lastUpdated).toBe(new Date(1780000000000).toISOString())
+  fetch.mockImplementation(() => response(quote))
+  await initial.addCoin('DOGE', 5000)
+  await initial.addCoin('DOGE', 5000)
+  expect(initial.getTotalCrypto()).toBe(45.12)
+  fetch.mockImplementation(() => response({ ...quote, price: 0.004723 }))
+  await initial.updatePrices()
+  expect(initial.getTotalCrypto()).toBe(47.23)
+  expect(useZakatStore.getState().cryptoValues.coins).toHaveLength(1)
+})
+
+test('Coinbase can supply a quote when CoinGecko fails', async () => {
+  jest.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('limited'))
+    .mockImplementationOnce(() => response({ data: { base: 'SOL', currency: 'USD', amount: '59.125' } }))
+  expect(await (await crypto(request('symbol=SOL'))).json()).toMatchObject({
+    price: 59.125, source: 'coinbase', isFallback: false
+  })
+})
+
+test('crypto backup quotes are dated, and failed conversions are not relabeled', async () => {
+  const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'))
+  const backup = await (await crypto(request('symbol=BTC'))).json()
+  expect(backup).toMatchObject({ source: 'fallback', isFallback: true, lastUpdated: FALLBACK_CRYPTO_DATES.BTC })
+  // Start with a cold server so an earlier SOL test cannot supply a cached quote.
+  await jest.isolateModulesAsync(async () => {
+    const { GET } = await import('@/app/api/prices/crypto/route')
+    expect((await GET(request('symbol=SOL'))).status).toBe(503)
+  })
+  expect((await crypto(request('symbol=UNSUPPORTED_TICKER'))).status).toBe(400)
+  fetch.mockImplementation(() => response(backup))
+  await expect(initial.addCoin('BTC', 1, 'EUR')).rejects.toThrow('Invalid quote')
+  expect(initial.getTotalCrypto()).toBe(0)
+})
+
+test('the batch endpoint reuses provider quotes and isolates unsupported symbols', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(url => String(url).includes('coingecko')
+    ? response({ bitcoin: { usd: 45678 } })
+    : response({ chart: { result: [{ meta: { symbol: 'MSFT', regularMarketPrice: 456.67, currency: 'USD' } }] } }))
+  const result = await batchPrices(new Request('http://localhost/api/prices', {
+    method: 'POST',
+    body: JSON.stringify([
+      { type: 'crypto', symbol: 'bitcoin', currency: 'USD' },
+      { type: 'stock', symbol: 'MSFT', currency: 'USD' },
+      { type: 'metal', symbol: 'invalid', currency: 'USD' }
+    ])
+  }))
+  const { prices } = await result.json()
+  expect(prices[0].price).toBe(45678)
+  expect(prices[1].price).toBe(456.67)
+  expect(prices[2].error).toBeDefined()
+})
+
+test.each([
+  ['LINK', 'chainlink'], ['USDC', 'usd-coin'], ['SHIB', 'shiba-inu'], ['AVAX', 'avalanche-2']
+])('resolves %s to the intended CoinGecko ID instead of a collision', async (symbol, id) => {
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response({ [id]: { usd: 1.01 } }))
+  const result = await (await crypto(request('symbol=' + symbol))).json()
+  expect(result).toMatchObject({ symbol, coinId: id, price: 1.01, source: 'coingecko' })
+  expect(String(fetch.mock.calls[0][0])).toContain('ids=' + id + '&')
+  const repeated = await (await crypto(request('symbol=' + symbol))).json()
+  expect(repeated.lastUpdated).toBe(result.lastUpdated)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('when both providers fail a previously fetched quote keeps its original date and is flagged', async () => {
+  const now = Date.now()
+  const fetch = jest.spyOn(global, 'fetch').mockImplementationOnce(() =>
+    response({ litecoin: { usd: 78.912, last_updated_at: 1780000100 } }))
+  const quote = await (await crypto(request('symbol=LTC'))).json()
+  jest.spyOn(Date, 'now').mockReturnValue(now + 31_000)
+  fetch.mockRejectedValue(new Error('offline'))
+  const retained = await (await crypto(request('symbol=LTC'))).json()
+  expect(retained).toMatchObject({ price: 78.912, isFallback: true, lastUpdated: quote.lastUpdated })
+})

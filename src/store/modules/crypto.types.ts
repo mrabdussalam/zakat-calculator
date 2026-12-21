@@ -2,12 +2,16 @@ import { AssetBreakdown } from '@/lib/assets/types'
 
 export interface CryptoHolding {
   symbol: string
+  name?: string
+  coinId?: string
   quantity: number
   currentPrice: number
   marketValue: number
   zakatDue: number
   currency?: string
   isFallback?: boolean
+  lastUpdated?: string
+  source?: string
 }
 
 export interface CryptoValues extends Record<string, unknown> {

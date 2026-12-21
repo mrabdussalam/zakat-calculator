@@ -360,6 +360,7 @@ export function StockCalculator({
     if (!stockAsset) return
 
     setIsLoading(true)
+    setError(null)
 
     try {
       // Pass currency to the update function
@@ -376,7 +377,7 @@ export function StockCalculator({
         zakatable_stock_value: zakatable
       })
     } catch (err) {
-      setError('Failed to refresh prices. Please try again.')
+      console.warn('Some stock prices could not be refreshed', err)
     } finally {
       setIsLoading(false)
     }

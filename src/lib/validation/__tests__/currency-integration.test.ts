@@ -7,18 +7,18 @@ import '@testing-library/jest-dom'
 // These must match the canonical FALLBACK_RATES in @/lib/constants/currency
 const TEST_CURRENCIES = [
   { code: 'USD', rate: 1, name: 'US Dollar' },
-  { code: 'EUR', rate: 0.844, name: 'Euro' },
-  { code: 'GBP', rate: 0.733, name: 'British Pound' },
-  { code: 'JPY', rate: 153.34, name: 'Japanese Yen' },
-  { code: 'CAD', rate: 1.363, name: 'Canadian Dollar' },
-  { code: 'AUD', rate: 1.411, name: 'Australian Dollar' },
-  { code: 'PKR', rate: 278.5, name: 'Pakistani Rupee' },
-  { code: 'INR', rate: 90.73, name: 'Indian Rupee' },
-  { code: 'AED', rate: 3.67, name: 'UAE Dirham' },
+  { code: 'EUR', rate: 0.936057, name: 'Euro' },
+  { code: 'GBP', rate: 0.782327, name: 'British Pound' },
+  { code: 'JPY', rate: 161.649079, name: 'Japanese Yen' },
+  { code: 'CAD', rate: 1.441632, name: 'Canadian Dollar' },
+  { code: 'AUD', rate: 1.546979, name: 'Australian Dollar' },
+  { code: 'PKR', rate: 276.700268, name: 'Pakistani Rupee' },
+  { code: 'INR', rate: 92.585127, name: 'Indian Rupee' },
+  { code: 'AED', rate: 3.6725, name: 'UAE Dirham' },
   { code: 'SAR', rate: 3.75, name: 'Saudi Riyal' },
   { code: 'QAR', rate: 3.64, name: 'Qatari Riyal' },
-  { code: 'MYR', rate: 3.9, name: 'Malaysian Ringgit' },
-  { code: 'BDT', rate: 110.5, name: 'Bangladeshi Taka' },
+  { code: 'MYR', rate: 4.185931, name: 'Malaysian Ringgit' },
+  { code: 'BDT', rate: 125.012696, name: 'Bangladeshi Taka' },
 ]
 
 describe('Currency Conversion Service Tests', () => {
@@ -57,15 +57,15 @@ describe('Currency Conversion Service Tests', () => {
     test('should correctly convert between non-USD currencies', () => {
       // PKR to INR
       const pkrToInr = getFallbackRate('PKR', 'INR')
-      expect(pkrToInr).toBeCloseTo(90.73 / 278.5, 6)
+      expect(pkrToInr).toBeCloseTo(FALLBACK_RATES.INR / FALLBACK_RATES.PKR, 6)
 
       // EUR to GBP
       const eurToGbp = getFallbackRate('EUR', 'GBP')
-      expect(eurToGbp).toBeCloseTo(0.733 / 0.844, 6)
+      expect(eurToGbp).toBeCloseTo(FALLBACK_RATES.GBP / FALLBACK_RATES.EUR, 6)
 
       // AED to SAR
       const aedToSar = getFallbackRate('AED', 'SAR')
-      expect(aedToSar).toBeCloseTo(3.75 / 3.67, 6)
+      expect(aedToSar).toBeCloseTo(FALLBACK_RATES.SAR / FALLBACK_RATES.AED, 6)
     })
 
     test('should return null for unsupported currencies', () => {
@@ -82,17 +82,17 @@ describe('Currency Conversion Service Tests', () => {
 
   describe('Currency Amount Conversion', () => {
     test('should correctly convert amounts between currencies', () => {
-      // 100 USD to EUR (rate: 0.844)
+      // 100 USD to EUR
       const usdToEur = convertCurrency(100, 'USD', 'EUR')
-      expect(usdToEur).toBeCloseTo(84.4, 0)
+      expect(usdToEur).toBeCloseTo(100 * FALLBACK_RATES.EUR, 4)
 
-      // 1000 PKR to USD (rate: 1/278.5)
+      // 1000 PKR to USD
       const pkrToUsd = convertCurrency(1000, 'PKR', 'USD')
-      expect(pkrToUsd).toBeCloseTo(3.59, 2)
+      expect(pkrToUsd).toBeCloseTo(1000 / FALLBACK_RATES.PKR, 4)
 
-      // 100 EUR to GBP (rate: 0.733/0.844)
+      // 100 EUR to GBP
       const eurToGbp = convertCurrency(100, 'EUR', 'GBP')
-      expect(eurToGbp).toBeCloseTo(86.85, 1)
+      expect(eurToGbp).toBeCloseTo(100 * FALLBACK_RATES.GBP / FALLBACK_RATES.EUR, 4)
     })
 
     test('should handle zero amounts', () => {
@@ -103,13 +103,13 @@ describe('Currency Conversion Service Tests', () => {
     test('should handle large amounts', () => {
       const largeAmount = 1000000
       const result = convertCurrency(largeAmount, 'USD', 'PKR')
-      expect(result).toBeCloseTo(278500000, 0)
+      expect(result).toBeCloseTo(276700268, 0)
     })
 
     test('should handle very small amounts', () => {
       const smallAmount = 0.01
       const result = convertCurrency(smallAmount, 'USD', 'EUR')
-      expect(result).toBeCloseTo(0.00844, 4)
+      expect(result).toBeCloseTo(smallAmount * FALLBACK_RATES.EUR, 6)
     })
 
     test('should return null for unsupported currency conversion', () => {

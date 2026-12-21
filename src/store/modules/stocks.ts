@@ -8,12 +8,7 @@ import { ZakatState, ActiveStock } from '../types'
 import { NISAB, ZAKAT_RATE } from '@/lib/constants'
 import { roundCurrency } from '@/lib/utils/currency'
 
-// Define a proper type for the currency store
-interface CurrencyStore {
-  convertAmount: (amount: number, fromCurrency: string, toCurrency: string) => number;
-  getState: () => any;
-  // Add other properties and methods as needed
-}
+import { getFallbackRate } from '@/lib/constants/currency'
 
 export interface PassiveInvestmentStateV1 {
   version: '1.0'
@@ -304,167 +299,36 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
   },
 
   // Active Trading Actions
-  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency?: string) => {
-    try {
-      if (!symbol || shares <= 0) {
-        throw new Error('Invalid symbol or shares')
-      }
-
-      // Validate the symbol against API
-      if (!manualPrice) {
-        const state = get()
-        // Use provided currency, or the store's currency, or fallback to USD
-        const currentCurrency = currency || state.currency || 'USD'
-        const { price, lastUpdated } = await getStockPrice(symbol, currentCurrency)
-
-        // Calculate market value and zakat due
-        const marketValue = roundCurrency(shares * price)
-        const zakatDue = roundCurrency(marketValue * ZAKAT_RATE)
-
-        // Add to state
-        set((state: ZakatState) => {
-          // Check if stock already exists
-          const existingIndex = state.stockValues.activeStocks.findIndex(
-            (s: ActiveStock) => s.symbol.toUpperCase() === symbol.toUpperCase()
-          )
-
-          const updatedStocks = [...state.stockValues.activeStocks]
-
-          if (existingIndex >= 0) {
-            // Update existing stock
-            const existing = updatedStocks[existingIndex]
-            updatedStocks[existingIndex] = {
-              ...existing,
-              shares,
-              currentPrice: price,
-              marketValue,
-              zakatDue,
-              lastUpdated: new Date(lastUpdated).toISOString()
-            }
-          } else {
-            // Add new stock
-            updatedStocks.push({
-              symbol: symbol.toUpperCase(),
-              shares,
-              currentPrice: price,
-              marketValue,
-              zakatDue,
-              lastUpdated: new Date(lastUpdated).toISOString()
-            })
-          }
-
-          const totalValue = updatedStocks.reduce((sum, s) => sum + (s.marketValue || 0), 0)
-
-          return {
-            stockValues: {
-              ...state.stockValues,
-              activeStocks: updatedStocks,
-              market_value: totalValue,
-              zakatable_value: state.stockHawlMet ? totalValue : 0
-            }
-          }
-        })
-      } else {
-        // Handle manual price entry
-        const price = manualPrice
-        const marketValue = roundCurrency(shares * price)
-        const zakatDue = roundCurrency(marketValue * ZAKAT_RATE)
-
-        // Add to state
-        set((state: ZakatState) => {
-          // Check if stock already exists
-          const existingIndex = state.stockValues.activeStocks.findIndex(
-            (s: ActiveStock) => s.symbol.toUpperCase() === symbol.toUpperCase()
-          )
-
-          const updatedStocks = [...state.stockValues.activeStocks]
-
-          if (existingIndex >= 0) {
-            // Update existing stock
-            const existing = updatedStocks[existingIndex]
-            updatedStocks[existingIndex] = {
-              ...existing,
-              shares,
-              currentPrice: price,
-              marketValue,
-              zakatDue,
-              lastUpdated: new Date().toISOString()
-            }
-          } else {
-            // Add new stock
-            updatedStocks.push({
-              symbol: symbol.toUpperCase(),
-              shares,
-              currentPrice: price,
-              marketValue,
-              zakatDue,
-              lastUpdated: new Date().toISOString()
-            })
-          }
-
-          const totalValue = updatedStocks.reduce((sum, s) => sum + (s.marketValue || 0), 0)
-
-          return {
-            stockValues: {
-              ...state.stockValues,
-              activeStocks: updatedStocks,
-              market_value: totalValue,
-              zakatable_value: state.stockHawlMet ? totalValue : 0
-            }
-          }
-        })
-      }
-    } catch (error) {
-      console.error('Failed to add active stock:', error)
-      throw error
+  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency = get().currency) => {
+    symbol = symbol.trim().toUpperCase()
+    if (!symbol || !Number.isFinite(shares) || shares <= 0) throw new Error('Invalid symbol or shares')
+    const startCurrency = get().currency
+    const quote = manualPrice === undefined
+      ? await getStockPrice(symbol, currency)
+      : { price: manualPrice, source: 'manual', lastUpdated: new Date().toISOString(), marketTime: undefined }
+    if (startCurrency !== get().currency) throw new Error('Currency changed. Please try again.')
+    if (!Number.isFinite(quote.price) || quote.price <= 0) throw new Error('Invalid price')
+    const marketValue = roundCurrency(shares * quote.price)
+    const holding = {
+      symbol, shares, currency, currentPrice: quote.price, marketValue,
+      zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
+      lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
     }
+    set(state => {
+      const activeStocks = [...state.stockValues.activeStocks]
+      const index = activeStocks.findIndex(stock => stock.symbol.toUpperCase() === symbol)
+      if (index === -1) activeStocks.push(holding)
+      else activeStocks[index] = holding
+      const total = roundCurrency(activeStocks.reduce((sum, stock) => sum + stock.marketValue, 0))
+      return { stockValues: {
+        ...state.stockValues, activeStocks, market_value: total, zakatable_value: state.stockHawlMet ? total : 0
+      } }
+    })
   },
 
   updateActiveStock: async (symbol: string, shares: number) => {
-    try {
-      // Fetch current price
-      const { price, lastUpdated } = await getStockPrice(symbol)
-
-      // Ensure we have a valid numeric price
-      if (typeof price !== 'number' || !isFinite(price)) {
-        throw new Error(`Invalid price received for ${symbol}: ${price}`)
-      }
-
-      console.log('Updating stock with price:', { symbol, shares, price })
-
-      // Calculate market value and zakat due
-      const marketValue = roundCurrency(shares * price)
-      const zakatDue = roundCurrency(marketValue * ZAKAT_RATE)
-
-      set((state) => {
-        const updatedStocks = state.stockValues.activeStocks.map((stock) =>
-          stock.symbol === symbol
-            ? {
-              ...stock,
-              shares,
-              currentPrice: price,
-              marketValue,
-              zakatDue,
-              lastUpdated: new Date(lastUpdated).toISOString()
-            }
-            : stock
-        )
-
-        const totalValue = updatedStocks.reduce((sum, s) => sum + (s.marketValue || 0), 0)
-
-        return {
-          stockValues: {
-            ...state.stockValues,
-            activeStocks: updatedStocks,
-            market_value: totalValue,
-            zakatable_value: state.stockHawlMet ? totalValue : 0
-          }
-        }
-      })
-    } catch (error) {
-      console.error('Failed to update active stock:', error)
-      throw error
-    }
+    const existing = get().stockValues.activeStocks.find(stock => stock.symbol === symbol.toUpperCase())
+    await get().addActiveStock(symbol, shares, existing?.source === 'manual' ? existing.currentPrice : undefined)
   },
 
   removeActiveStock: (symbol: string) => {
@@ -483,155 +347,39 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
     })
   },
 
-  updateStockPrices: async (targetCurrency?: string, fromCurrency?: string) => {
-    try {
-      const state = get();
-      const activeStocks = state.stockValues?.activeStocks || [];
-
-      if (activeStocks.length === 0) {
-        return; // No stocks to update
-      }
-
-      // Get symbols to update
-      const symbols = activeStocks.map((stock: ActiveStock) => stock.symbol);
-
-      // Use provided target currency, or the store's currency, or fallback to USD
-      const currentCurrency = targetCurrency || state.currency || 'USD';
-      console.log(`Updating stock prices to currency: ${currentCurrency}`);
-
-      // Initialize the currency store with proper type
-      let currencyStore: CurrencyStore | undefined;
-
-      // Try to get the currency store from the window object if in browser environment
-      if (typeof window !== 'undefined' && (window as any).useCurrencyStore) {
-        currencyStore = (window as any).useCurrencyStore.getState() as CurrencyStore;
-      }
-
-      // Track success/failure counts for logging
-      let successCount = 0;
-      let failureCount = 0;
-      let conversionCount = 0;
-
-      // Fetch updated prices - the API will try to convert currencies
-      console.log(`Fetching current stock prices for ${symbols.length} symbols in ${currentCurrency}`);
-      const updatedPrices = await getBatchStockPrices(symbols, currentCurrency);
-      console.log(`Received ${updatedPrices.length} prices from API`);
-
-      // Update prices in state
-      set((state: ZakatState) => {
-        const updatedStocks = state.stockValues.activeStocks.map((stock: ActiveStock) => {
-          const updated = updatedPrices.find(p => p.symbol.toUpperCase() === stock.symbol.toUpperCase());
-
-          if (updated) {
-            successCount++;
-
-            // Check if API conversion was applied
-            if (updated.conversionApplied && updated.currency === currentCurrency) {
-              console.log(`Stock price for ${stock.symbol} converted to ${currentCurrency} by API`);
-              conversionCount++;
-
-              // Calculate market value based on updated price and shares
-              const marketValue = roundCurrency(stock.shares * updated.price);
-              const zakatDue = roundCurrency(marketValue * ZAKAT_RATE);
-
-              return {
-                ...stock,
-                currentPrice: updated.price,
-                marketValue,
-                zakatDue,
-                lastUpdated: updated.lastUpdated,
-                currency: updated.currency,
-                sourceCurrency: updated.sourceCurrency
-              };
-            } else {
-              // API returned price in original currency
-              console.log(`Stock price for ${stock.symbol} in original currency: ${updated.currency}`);
-
-              // If we have currency store, try client-side conversion
-              if (currencyStore && currencyStore.convertAmount && updated.currency !== currentCurrency) {
-                try {
-                  const originalPrice = updated.price;
-                  const convertedPrice = currencyStore.convertAmount(
-                    originalPrice,
-                    updated.currency,
-                    currentCurrency
-                  );
-
-                  if (convertedPrice !== originalPrice) {
-                    console.log(`Converted price for ${stock.symbol}: ${originalPrice} ${updated.currency} → ${convertedPrice} ${currentCurrency}`);
-                    conversionCount++;
-
-                    // Calculate market value based on converted price
-                    const marketValue = roundCurrency(stock.shares * convertedPrice);
-                    const zakatDue = roundCurrency(marketValue * ZAKAT_RATE);
-
-                    return {
-                      ...stock,
-                      currentPrice: convertedPrice,
-                      marketValue,
-                      zakatDue,
-                      lastUpdated: updated.lastUpdated,
-                      currency: currentCurrency,
-                      sourceCurrency: updated.currency
-                    };
-                  }
-                } catch (conversionError) {
-                  console.error(`Failed to convert ${stock.symbol} price:`, conversionError);
-                }
-              }
-
-              // If no conversion was possible, keep original currency
-              const marketValue = roundCurrency(stock.shares * updated.price);
-              const zakatDue = roundCurrency(marketValue * ZAKAT_RATE);
-
-              return {
-                ...stock,
-                currentPrice: updated.price,
-                marketValue,
-                zakatDue,
-                lastUpdated: updated.lastUpdated,
-                currency: updated.currency,
-                sourceCurrency: updated.sourceCurrency
-              };
-            }
-          } else {
-            failureCount++;
-
-            // If we couldn't get an updated price but have stock with currency and price
-            // Leave it unchanged
-            console.log(`No updated price for ${stock.symbol}, keeping existing data`);
-            return stock;
-          }
-        });
-
-        console.log(`Stock update results: ${successCount} fetched, ${conversionCount} converted, ${failureCount} failed`);
-
-        const totalValue = updatedStocks.reduce((sum: number, s: ActiveStock) => sum + (s.marketValue || 0), 0)
-
+  updateStockPrices: async (currency = get().currency, fromCurrency?: string) => {
+    const startCurrency = get().currency
+    const stocks = get().stockValues.activeStocks
+    if (!stocks.length) return
+    const symbols = stocks.filter(stock => stock.source !== 'manual').map(stock => stock.symbol)
+    const quotes = await getBatchStockPrices(symbols, currency)
+    if (startCurrency !== get().currency) return
+    const failed: string[] = []
+    set(state => {
+      const activeStocks = state.stockValues.activeStocks.map(stock => {
+        const manual = stock.source === 'manual'
+        const quote = manual ? undefined : quotes.find(q => q.symbol === stock.symbol.toUpperCase())
+        const originalCurrency = stock.currency || fromCurrency || startCurrency
+        if (!quote && !manual) failed.push(stock.symbol)
+        const rate = getFallbackRate(originalCurrency, currency)
+        if (!quote && !rate) return { ...stock, isStale: true }
+        const price = quote ? quote.price : stock.currentPrice * (rate ?? 1)
+        const marketValue = roundCurrency(stock.shares * price)
         return {
-          stockValues: {
-            ...state.stockValues,
-            activeStocks: updatedStocks,
-            market_value: totalValue,
-            zakatable_value: state.stockHawlMet ? totalValue : 0
-          },
-          currency: currentCurrency // Update global currency
-        };
-      });
-
-      // Recalculate totals after updating stock prices
-      const zakatStore = get();
-      if (typeof zakatStore.getTotalStocks === 'function') {
-        zakatStore.getTotalStocks();
-      }
-      if (typeof zakatStore.getTotalZakatableStocks === 'function') {
-        zakatStore.getTotalZakatableStocks();
-      }
-
-    } catch (error) {
-      console.error('Failed to update stock prices:', error);
-      throw error;
-    }
+          ...stock, currentPrice: price, currency, marketValue,
+          zakatDue: roundCurrency(marketValue * ZAKAT_RATE),
+          lastUpdated: quote?.lastUpdated ?? stock.lastUpdated,
+          source: quote?.source ?? stock.source,
+          marketTime: quote ? quote.marketTime : stock.marketTime,
+          isStale: !quote && !manual
+        }
+      })
+      const total = roundCurrency(activeStocks.reduce((sum, stock) => sum + stock.marketValue, 0))
+      return { stockValues: {
+        ...state.stockValues, activeStocks, market_value: total, zakatable_value: state.stockHawlMet ? total : 0
+      } }
+    })
+    if (failed.length) throw new Error('Previous prices retained for ' + failed.join(', '))
   },
 
   // Legacy Actions
@@ -729,7 +477,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
   getActiveStocksBreakdown: () => {
     const state = get()
     const stocks = state.stockValues.activeStocks.map(stock => ({
-      symbol: stock.symbol,
+      ...stock,
       shares: typeof stock.shares === 'number' ? stock.shares : 0,
       currentPrice: typeof stock.currentPrice === 'number' ? stock.currentPrice : 0,
       marketValue: typeof stock.marketValue === 'number' ? stock.marketValue : 0,

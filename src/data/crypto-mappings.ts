@@ -12,25 +12,14 @@ export const DEFAULT_MAPPINGS = {
     'MATIC': 'matic-network'
 };
 
-// Import the coin list from the JSON file
-// This will be processed at build time by Next.js
-import coinList from './coin_list.json';
+import coinList from './coin_list.json'
+import priorityCoins from './priority-coins.json'
 
-// Create a merged mapping with overrides for important coins
-const mergedMapping = {
+// CoinGecko's coin list contains duplicate symbols. Prefer the highest-ranked
+// listing for each symbol in its top 250 by market cap on 2026-12-21 UTC.
+export const priority: Record<string, { id: string; name: string }> = priorityCoins
+export const SYMBOL_TO_ID: Record<string, string> = {
     ...coinList,
-    // Override with correct mappings for major cryptocurrencies
-    'BTC': 'bitcoin',
-    'ETH': 'ethereum',  // Ensure ETH is correctly mapped
-    'USDT': 'tether',
-    'BNB': 'binancecoin',
-    'XRP': 'ripple',
-    'ADA': 'cardano',
-    'DOGE': 'dogecoin',
-    'SOL': 'solana',
-    'DOT': 'polkadot',
-    'MATIC': 'matic-network'
-};
-
-// Export the symbol to ID mapping
-export const SYMBOL_TO_ID: Record<string, string> = mergedMapping || DEFAULT_MAPPINGS; 
+    ...DEFAULT_MAPPINGS,
+    ...Object.fromEntries(Object.entries(priority).map(([symbol, coin]) => [symbol, coin.id]))
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getYahooSession, clearYahooSession, YAHOO_USER_AGENT } from '@/lib/api/yahooSession'
-import { getFallbackRate } from '@/lib/constants/currency'
+import { getExchangeRate } from '@/lib/api/exchange-rates'
+import { nasdaqQuote, torontoQuote } from '@/lib/services/stockQuotes'
 
 // Use multiple APIs for better reliability
 const YAHOO_FINANCE_API_URL = 'https://query1.finance.yahoo.com/v8/finance/chart'
@@ -12,57 +13,30 @@ const IEX_CLOUD_API_URL = 'https://cloud.iexapis.com/stable'
 const HAS_ALPHA_VANTAGE_KEY = !!process.env.ALPHA_VANTAGE_API_KEY
 const HAS_IEX_CLOUD_KEY = !!process.env.IEX_CLOUD_API_KEY
 
-// Helper function to get exchange rate with fallbacks
-async function getExchangeRate(from: string, to: string): Promise<number | null> {
-  // If currencies are the same, no conversion needed
-  if (from.toUpperCase() === to.toUpperCase()) {
-    return 1;
-  }
-
-  try {
-    // Always try to get exchange rate from Frankfurter API first
-    const response = await fetch(`https://api.frankfurter.app/latest?from=${from}&to=${to}`);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.rates && data.rates[to.toUpperCase()]) {
-        console.log(`Got real-time exchange rate for ${from} to ${to}: ${data.rates[to.toUpperCase()]}`);
-        return data.rates[to.toUpperCase()];
-      }
-    }
-
-    console.log(`Frankfurter API failed for ${from} to ${to}, using fallbacks`);
-
-    // Use canonical fallback rates
-    return getFallbackRate(from, to);
-  } catch (error) {
-    console.error(`Error fetching exchange rate from ${from} to ${to}:`, error);
-
-    // Even when an exception occurs, try to use fallback rates
-    return getFallbackRate(from, to);
-  }
-}
-
 // Extract price from Yahoo Finance v8 chart response
-function extractYahooPrice(data: Record<string, unknown>): number | null {
+function extractYahooPrice(data: Record<string, unknown>, symbol: string) {
   if (data.error) {
     console.warn(`Yahoo Finance API error:`, (data.error as Record<string, string>)?.description);
     return null;
   }
 
-  const result = (data as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number }; indicators?: { quote?: Array<{ close?: number[]; open?: number[] }> } }> } })?.chart?.result?.[0];
-  if (!result) return null;
-
-  const price = result.meta?.regularMarketPrice
-    || result.indicators?.quote?.[0]?.close?.[0]
-    || result.indicators?.quote?.[0]?.open?.[0];
-
-  return price || null;
+  const result = (data as { chart?: { result?: Array<{
+    meta?: { regularMarketPrice?: number; currency?: string; symbol?: string; regularMarketTime?: number }
+    indicators?: { quote?: Array<{ close?: number[] }> }
+  }> } })?.chart?.result?.[0]
+  const meta = result?.meta
+  if (!meta?.currency || (meta.symbol && meta.symbol.toUpperCase() !== symbol)) return null
+  const price = meta.regularMarketPrice ?? result?.indicators?.quote?.[0]?.close?.filter(n => n > 0).at(-1)
+  if (!price || price <= 0 || !Number.isFinite(price)) return null
+  const pence = meta.currency === 'GBp' || meta.currency === 'GBX'
+  return {
+    price: pence ? price / 100 : price,
+    currency: pence ? 'GBP' : meta.currency,
+    marketTime: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : undefined
+  }
 }
 
-// Try to fetch from Yahoo Finance v8 chart API
-// Strategy: try simple request first, then crumb-based auth as fallback
-async function fetchFromYahooFinance(symbol: string): Promise<number | null> {
+async function fetchFromYahooFinance(symbol: string) {
   try {
     console.log(`Trying Yahoo Finance v8 chart API for ${symbol}`);
 
@@ -82,7 +56,7 @@ async function fetchFromYahooFinance(symbol: string): Promise<number | null> {
 
     if (simpleRes.ok) {
       const data = await simpleRes.json();
-      const price = extractYahooPrice(data);
+      const price = extractYahooPrice(data, symbol);
       if (price) {
         console.log(`Yahoo Finance price for ${symbol}: $${price} (simple request)`);
         return price;
@@ -126,7 +100,7 @@ async function fetchFromYahooFinance(symbol: string): Promise<number | null> {
 
         if (crumbRes.ok) {
           const data = await crumbRes.json();
-          const price = extractYahooPrice(data);
+          const price = extractYahooPrice(data, symbol);
           if (price) {
             console.log(`Yahoo Finance price for ${symbol}: $${price} (crumb auth)`);
             return price;
@@ -316,7 +290,7 @@ async function fetchFromIEXCloud(symbol: string): Promise<number | null> {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
-  const symbol = searchParams.get('symbol')
+  const symbol = searchParams.get('symbol')?.trim().toUpperCase()
   const requestedCurrency = (searchParams.get('currency') || 'USD').toUpperCase()
 
   if (!symbol) {
@@ -326,63 +300,43 @@ export async function GET(request: Request) {
     )
   }
 
+  if (!/^[A-Z]{3}$/.test(requestedCurrency) || !/^[A-Z0-9.^=-]{1,32}$/.test(symbol)) {
+    return NextResponse.json({ error: 'Invalid ticker or currency' }, { status: 400 })
+  }
+
   try {
-    // Variables to track price and source
-    let price = null;
-    let source = '';
-
-    // Try APIs in order of reliability:
-    // 1. Yahoo Finance v8 chart API (most reliable, no key needed)
-    // 2. Yahoo Finance v6 quote API (alternative endpoint)
-    // 3. Alpha Vantage (if key configured)
-    // 4. IEX Cloud (if key configured)
-    // 5. Yahoo Finance page scraping (last resort)
-
-    // 1. Yahoo Finance v8 chart API
-    price = await fetchFromYahooFinance(symbol);
-    if (price !== null) {
-      source = 'yahoo-finance';
-    }
-
-    // 2. Yahoo Finance v6 quote API
-    if (price === null) {
-      price = await fetchFromYahooQuote(symbol);
-      if (price !== null) {
-        source = 'yahoo-quote';
-      }
-    }
-
-    // 3. Alpha Vantage (skipped if no key)
-    if (price === null) {
-      price = await fetchFromAlphaVantage(symbol);
-      if (price !== null) {
-        source = 'alpha-vantage';
-      }
-    }
-
-    // 4. IEX Cloud (skipped if no key)
-    if (price === null) {
-      price = await fetchFromIEXCloud(symbol);
-      if (price !== null) {
-        source = 'iex-cloud';
-      }
-    }
-
-    // 5. Yahoo Finance page scraping (last resort)
-    if (price === null) {
-      price = await fetchFromYahooScraping(symbol);
-      if (price !== null) {
-        source = 'yahoo-scraping';
+    const yahoo = await fetchFromYahooFinance(symbol)
+    const secondary = yahoo ? null : await (
+      symbol.endsWith('.TO') ? torontoQuote(symbol) : nasdaqQuote(symbol)
+    ).catch(() => null)
+    let price = yahoo?.price ?? secondary?.price ?? null
+    let source = yahoo ? 'yahoo-finance' : secondary?.source
+    const sourceCurrency = yahoo?.currency ?? secondary?.currency ?? 'USD'
+    const marketTime = yahoo?.marketTime ?? secondary?.marketTime
+    const triedSources = ['yahoo-finance-v8']
+    if (!yahoo && symbol.endsWith('.TO')) triedSources.push('stockanalysis')
+    // Providers without currency information are only suitable for US symbols.
+    if (price === null && /^[A-Z]{1,6}(-[AB])?$/.test(symbol)) {
+      triedSources.push('nasdaq')
+      const alternatives: Array<[string, (ticker: string) => Promise<number | null>]> = [
+        ['yahoo-quote-v6', fetchFromYahooQuote],
+        ['yahoo-scraping', fetchFromYahooScraping]
+      ]
+      if (HAS_ALPHA_VANTAGE_KEY) alternatives.unshift(['alpha-vantage', fetchFromAlphaVantage])
+      if (HAS_IEX_CLOUD_KEY) alternatives.unshift(['iex-cloud', fetchFromIEXCloud])
+      for (const [name, provider] of alternatives) {
+        triedSources.push(name)
+        const result = await provider(symbol)
+        if (result && result > 0 && Number.isFinite(result)) {
+          price = result
+          source = name
+          break
+        }
       }
     }
 
     // If all sources fail, return error
     if (price === null) {
-      const triedSources = ['yahoo-finance-v8', 'yahoo-quote-v6'];
-      if (HAS_ALPHA_VANTAGE_KEY) triedSources.push('alpha-vantage');
-      if (HAS_IEX_CLOUD_KEY) triedSources.push('iex-cloud');
-      triedSources.push('yahoo-scraping');
-
       console.error(`All stock price sources failed for ${symbol}. Tried: ${triedSources.join(', ')}`);
 
       return NextResponse.json(
@@ -395,26 +349,15 @@ export async function GET(request: Request) {
       );
     }
 
-    // Convert currency if needed and different from USD
-    if (requestedCurrency !== 'USD') {
-      const rate = await getExchangeRate('USD', requestedCurrency);
-      if (rate) {
-        price = Number((price * rate).toFixed(2));
-        console.log(`Converted ${symbol} price from USD to ${requestedCurrency} using rate ${rate}`);
-      } else {
-        console.log(`Could not convert ${symbol} price from USD to ${requestedCurrency}, returning USD price`);
-      }
+    const rate = await getExchangeRate(sourceCurrency, requestedCurrency)
+    if (!rate || !Number.isFinite(rate) || rate <= 0) {
+      return NextResponse.json({ error: 'Currency conversion unavailable', symbol }, { status: 503 })
     }
-
     return NextResponse.json({
-      symbol,
-      price,
-      lastUpdated: new Date().toISOString(),
-      sourceCurrency: 'USD',
-      currency: requestedCurrency !== 'USD' ? requestedCurrency : 'USD',
+      symbol, price: price * rate, lastUpdated: new Date().toISOString(), marketTime,
+      sourceCurrency, currency: requestedCurrency, conversionApplied: sourceCurrency !== requestedCurrency,
       source
-    });
-
+    }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Stock API Error:', error);
     return NextResponse.json(

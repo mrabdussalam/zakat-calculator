@@ -1,4 +1,7 @@
-import { NextResponse } from 'next/server'
+import { GET as stockQuote } from './stocks/route'
+import { GET as cryptoQuote } from './crypto/route'
+import { getMetalQuote } from '@/lib/services/metalQuotes'
+import { SYMBOL_TO_ID } from '@/data/crypto-mappings'
 
 interface PriceRequest {
   type: 'crypto' | 'stock' | 'metal'
@@ -6,112 +9,43 @@ interface PriceRequest {
   currency: string
 }
 
-async function fetchCryptoPrice(symbol: string, currency: string) {
+// This endpoint also accepts CoinGecko IDs used by older clients.
+const coinSymbols = new Map(Object.entries(SYMBOL_TO_ID).map(([symbol, id]) => [id, symbol]))
+
+async function lookup({ type, symbol, currency = 'USD' }: PriceRequest) {
+  currency = currency.toUpperCase()
+  const item = { type, symbol, currency }
   try {
-    // Using CoinGecko API (free tier)
-    const response = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${symbol}&vs_currencies=${currency.toLowerCase()}`
-    )
-    
-    if (!response.ok) {
-      throw new Error('Failed to fetch crypto price')
+    if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Invalid currency')
+    const ticker = symbol.trim().toUpperCase()
+    if (type === 'metal') {
+      const field = { XAU: 'gold', GOLD: 'gold', XAG: 'silver', SILVER: 'silver' }[ticker]
+      if (field !== 'gold' && field !== 'silver') throw new Error('Unknown metal')
+      const quote = await getMetalQuote(currency)
+      return { ...item, price: quote[field], timestamp: quote.lastUpdated, source: quote.source, isFallback: quote.isFallback }
     }
-
-    const data = await response.json()
-    return data[symbol][currency.toLowerCase()]
-  } catch (error) {
-    console.error('Error fetching crypto price:', error)
-    throw error
-  }
-}
-
-async function fetchStockPrice(symbol: string) {
-  try {
-    // Using Alpha Vantage API (you'll need an API key)
-    const response = await fetch(
-      `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${process.env.ALPHA_VANTAGE_API_KEY}`
-    )
-    
-    if (!response.ok) {
-      throw new Error('Failed to fetch stock price')
+    if (type !== 'crypto' && type !== 'stock') throw new Error('Unknown asset type')
+    // A lowercase CoinGecko ID such as "bitcoin" can also be a different token's ticker.
+    const id = type === 'crypto' ? coinSymbols.get(symbol.trim()) ?? ticker : ticker
+    const params = new URLSearchParams({ symbol: id, currency })
+    const handler = type === 'crypto' ? cryptoQuote : stockQuote
+    const response = await handler(new Request(`http://localhost/api/prices?${params}`))
+    if (!response.ok) throw new Error('Quote failed')
+    const quote = await response.json()
+    return {
+      ...item, price: quote.price, timestamp: quote.lastUpdated, marketTime: quote.marketTime,
+      source: quote.source, isFallback: Boolean(quote.isFallback)
     }
-
-    const data = await response.json()
-    return parseFloat(data['Global Quote']['05. price'])
-  } catch (error) {
-    console.error('Error fetching stock price:', error)
-    throw error
-  }
-}
-
-async function fetchMetalPrice(symbol: string, currency: string) {
-  try {
-    // Using metals API (you'll need to replace with your preferred provider)
-    const response = await fetch(
-      `https://api.metals.live/v1/spot/${currency.toLowerCase()}`
-    )
-    
-    if (!response.ok) {
-      throw new Error('Failed to fetch metal price')
-    }
-
-    const data = await response.json()
-    return data[symbol.toLowerCase()]
-  } catch (error) {
-    console.error('Error fetching metal price:', error)
-    throw error
+  } catch {
+    return { ...item, error: 'Failed to fetch price', timestamp: new Date().toISOString() }
   }
 }
 
 export async function POST(request: Request) {
-  try {
-    const requests: PriceRequest[] = await request.json()
-    
-    const prices = await Promise.all(
-      requests.map(async ({ type, symbol, currency }) => {
-        try {
-          let price: number
-
-          switch (type) {
-            case 'crypto':
-              price = await fetchCryptoPrice(symbol, currency)
-              break
-            case 'stock':
-              price = await fetchStockPrice(symbol)
-              break
-            case 'metal':
-              price = await fetchMetalPrice(symbol, currency)
-              break
-            default:
-              throw new Error(`Unsupported asset type: ${type}`)
-          }
-
-          return {
-            type,
-            symbol,
-            price,
-            currency,
-            timestamp: new Date().toISOString()
-          }
-        } catch (error) {
-          console.error(`Error fetching price for ${type} ${symbol}:`, error)
-          return {
-            type,
-            symbol,
-            error: 'Failed to fetch price',
-            currency,
-            timestamp: new Date().toISOString()
-          }
-        }
-      })
-    )
-
-    return NextResponse.json({ prices })
-  } catch (error) {
-    console.error('Error processing price requests:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch asset prices' },
-      { status: 500 }
-    )
+  const items = await request.json().catch(() => null)
+  if (!Array.isArray(items) || items.some(item => typeof item?.symbol !== 'string' ||
+    (item.currency !== undefined && typeof item.currency !== 'string'))) {
+    return Response.json({ error: 'Invalid price requests' }, { status: 400 })
   }
-} 
+  return Response.json({ prices: await Promise.all(items.map(lookup)) })
+}

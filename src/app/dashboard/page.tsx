@@ -13,6 +13,7 @@ import { SidebarToggle } from '@/components/ui/sidebar-toggle'
 import { LockIcon } from '@/components/ui/icons/lock'
 import { RetirementValues, StockValues, ActiveStock } from '@/store/types'
 import { useDashboardCurrencyConversion } from '@/hooks/dashboard/useDashboardCurrencyConversion'
+import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useDashboardState } from '@/hooks/dashboard/useDashboardState'
 import { FeedbackFormModal } from '@/components/ui/FeedbackFormModal'
 import { RefreshIcon } from '@/components/ui/icons'
@@ -64,6 +65,16 @@ export default function DashboardPage() {
     isHydrated,
     onNisabUpdated: handleNisabUpdate
   })
+
+  // Refresh stored market holdings once after hydration. Currency changes have a separate flow.
+  const hydrated = useStoreHydration()
+  const refreshed = useRef(false)
+  useEffect(() => {
+    if (!hydrated || refreshed.current) return
+    refreshed.current = true
+    const store = useZakatStore.getState()
+    void Promise.allSettled([store.updateStockPrices(), store.updatePrices()])
+  }, [hydrated])
 
   // Add window size detection
   useEffect(() => {

@@ -34,7 +34,6 @@ export function CryptoCalculator({
     cryptoValues,
     cryptoHawlMet,
     isLoading,
-    lastError,
     addCoin,
     removeCoin,
     updatePrices,
@@ -90,6 +89,7 @@ export function CryptoCalculator({
     if (!newSymbol || !newQuantity) return
 
     try {
+      setError(null)
       await addCoin(newSymbol, Number(newQuantity), currency)
 
       // Clear form
@@ -102,7 +102,7 @@ export function CryptoCalculator({
         zakatable_crypto_value: getTotalZakatableCrypto()
       })
     } catch (error) {
-      // Error is handled by the store
+      setError(error instanceof Error ? error.message : 'Could not add coin')
     }
   }
 
@@ -120,6 +120,7 @@ export function CryptoCalculator({
   // Handle refreshing prices
   const handleRefreshPrices = async () => {
     try {
+      setError(null)
       await updatePrices(currency)
 
       // Update parent with new totals
@@ -336,12 +337,14 @@ export function CryptoCalculator({
                       <p className="font-mono text-xs font-medium text-white">{coin.symbol}</p>
                     </div>
                     <p className="text-xs text-gray-500">
-                      {coin.quantity.toLocaleString()} × {new Intl.NumberFormat(undefined, {
+                      {coin.name && <span className="block font-medium text-gray-700">{coin.name}</span>}
+                      {coin.quantity.toLocaleString(undefined, { maximumFractionDigits: 12 })} × {new Intl.NumberFormat(undefined, {
                         style: 'currency',
                         currency: coin.currency || currency,
                         minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
+                        maximumFractionDigits: 10
                       }).format(coin.currentPrice)}
+                      {coin.isFallback && <span className="block text-amber-700">Backup price{coin.lastUpdated && ' from ' + new Date(coin.lastUpdated).toLocaleDateString()}</span>}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

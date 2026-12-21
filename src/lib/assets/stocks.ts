@@ -20,6 +20,10 @@ export interface StockHolding {
   marketValue: number
   zakatDue: number
   lastUpdated?: string
+  currency?: string
+  source?: string
+  marketTime?: string
+  isStale?: boolean
 }
 
 export interface StockValues {

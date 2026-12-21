@@ -1,6 +1,6 @@
 import { MetalsValues, MetalPrices, GoldPurity } from '../modules/metals.types'
 import { ZAKAT_RATE } from '@/lib/constants'
-import { DEFAULT_METAL_PRICES } from '@/lib/constants/metals'
+import { FALLBACK_METAL_PRICES } from '@/lib/constants/metals'
 
 // Cache for metals calculations to prevent excessive recalculations
 interface CacheEntry {
@@ -85,6 +85,7 @@ export const computeMetalsResults = (
   }
 
   // Check validity before proceeding
+  const backup = FALLBACK_METAL_PRICES[safetyPrices.currency]
   let priceValid = true;
 
   // Check if this appears to be a currency transition (both prices are 0)
@@ -101,8 +102,8 @@ export const computeMetalsResults = (
 
     // During transitions, use fallback prices but log it as a transition rather than error
     priceValid = false;
-    safetyPrices.gold = DEFAULT_METAL_PRICES.gold; // Updated fallback value
-    safetyPrices.silver = DEFAULT_METAL_PRICES.silver; // Updated fallback value
+    safetyPrices.gold = backup?.gold ?? 0;
+    safetyPrices.silver = backup?.silver ?? 0;
   } else {
     // Validate prices are positive numbers and provide detailed error context
     if (!Number.isFinite(safetyPrices?.gold) || safetyPrices?.gold <= 0) {
@@ -113,7 +114,7 @@ export const computeMetalsResults = (
         `Context: Currency=${safetyPrices?.currency}, Timestamp=${currentTimestamp}, ` +
         `Values present: ${JSON.stringify(values)}`
       );
-      safetyPrices.gold = DEFAULT_METAL_PRICES.gold; // Updated fallback value
+      safetyPrices.gold = backup?.gold ?? 0;
     }
 
     if (!Number.isFinite(safetyPrices?.silver) || safetyPrices?.silver <= 0) {
@@ -124,7 +125,7 @@ export const computeMetalsResults = (
         `Context: Currency=${safetyPrices?.currency}, Timestamp=${currentTimestamp}, ` +
         `Values present: ${JSON.stringify(values)}`
       );
-      safetyPrices.silver = DEFAULT_METAL_PRICES.silver; // Updated fallback value
+      safetyPrices.silver = backup?.silver ?? 0;
     }
   }
 

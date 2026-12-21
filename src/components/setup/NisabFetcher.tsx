@@ -9,6 +9,7 @@ import { NISAB } from "@/store/constants"
 
 interface NisabThreshold {
   nisabThreshold: number;
+  isFallback?: boolean;
   currency: string;
   timestamp: string;
   metadata: {
@@ -73,19 +74,9 @@ export function NisabFetcher({
           currency: data.currency,
           timestamp: data.timestamp,
           metadata: data.metadata || {},
-          // Add calculated properties based on metadata
-          gold: {
-            grams: data.metadata?.metalType === 'gold' ? data.metadata.metalWeight : NISAB.GOLD.GRAMS,
-            value: data.metadata?.metalType === 'gold' ? data.nisabThreshold : 
-              NISAB.GOLD.GRAMS * (data.metadata?.metalType === 'silver' ? data.metadata.metalPrice * 90 : 94),  // Approximate gold value if silver based
-            isDirectPrice: data.metadata?.metalType === 'gold' ? data.metadata.isDirectPrice : undefined
-          },
-          silver: {
-            grams: data.metadata?.metalType === 'silver' ? data.metadata.metalWeight : NISAB.SILVER.GRAMS,
-            value: data.metadata?.metalType === 'silver' ? data.nisabThreshold : 
-              NISAB.SILVER.GRAMS * (data.metadata?.metalType === 'gold' ? data.metadata.metalPrice / 90 : 1),  // Approximate silver value if gold based
-            isDirectPrice: data.metadata?.metalType === 'silver' ? data.metadata.isDirectPrice : undefined
-          },
+          isFallback: data.isFallback,
+          gold: { grams: NISAB.GOLD.GRAMS, value: data.thresholds.gold },
+          silver: { grams: NISAB.SILVER.GRAMS, value: data.thresholds.silver },
           lastUpdated: data.timestamp
         };
         
@@ -167,7 +158,7 @@ export function NisabFetcher({
 
           <div className="p-4 rounded-lg border border-gray-100 bg-gray-50">
             <div className="text-sm font-medium text-gray-900">
-              Current Nisab Threshold
+              {nisab.isFallback ? 'Nisab using backup prices' : 'Current Nisab Threshold'}
             </div>
             <div className="mt-1 text-2xl font-medium text-gray-900">
               {selectedMethod === 'gold' 

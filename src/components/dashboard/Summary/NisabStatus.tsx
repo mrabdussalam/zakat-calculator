@@ -1,14 +1,11 @@
 import { cn, formatCurrency } from "@/lib/utils";
-import { useZakatStore } from "@/store/zakatStore";
-import { ChevronDown, AlertCircle, WifiOff } from "lucide-react";
+import { ChevronDown, WifiOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { RefreshIcon } from "@/components/ui/icons";
 import { useNisabStatus } from "@/hooks/useNisabStatus";
 import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { ExclamationTriangleIcon } from '@radix-ui/react-icons';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 interface NisabStatusProps {
   nisabStatus: {
@@ -19,32 +16,17 @@ interface NisabStatusProps {
       gold: number;
       silver: number;
     };
-    currency?: string;
+    currency: string;
   };
   currency: string;
 }
 
 export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
   const t = useTranslations('summary');
+  const locale = useLocale();
   const [isExpanded, setIsExpanded] = useState(false);
-  const { convertedValues, isFetching, isOfflineMode, errorMessage, retryCount, meetsNisab, componentKey, handleRefresh, getNisabStatusMessage, getUserFriendlyErrorMessage, hasSuspiciouslyLowValues } = useNisabStatus(nisabStatus, currency);
-  const friendlyErrorMessage = getUserFriendlyErrorMessage();
-  const nisabInfoText = useMemo(() => {
-    if (isOfflineMode || isFetching) {
-      return t('offlineModeGeneric');
-    }
-    return t('nisabTooltip');
-  }, [isOfflineMode, isFetching, t]);
-  const { metalPrices, isFetchingNisab } = useZakatStore();
-
-  // Check if we're dealing with PKR values that might be suspicious
-  const isPKR = currency === 'PKR';
-  const hasSuspiciousValues = hasSuspiciouslyLowValues(
-    currency,
-    convertedValues?.goldThreshold,
-    convertedValues?.silverThreshold
-  );
-
+  const { thresholds, loading, isOfflineMode, errorMessage, meetsNisab, handleRefresh,
+    message, metalPrices, isFetchingNisab } = useNisabStatus(nisabStatus, currency);
   // Animation variants for parent and child elements
   const containerVariants = {
     hidden: {
@@ -96,7 +78,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
     }
   };
 
-  if (isFetching) {
+  if (loading) {
     return (
       <div className="space-y-1 p-2">
         <Skeleton className="h-4 w-20" />
@@ -111,13 +93,14 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
   if (errorMessage) {
     return (
       <div className="p-2 text-red-500">
-        <p>{friendlyErrorMessage}</p>
+        <p>{t('metalsUnavailable', { currency })}</p>
+        <button onClick={handleRefresh} className="underline">{t('retryMetals')}</button>
       </div>
     );
   }
 
   return (
-    <div key={componentKey} className="rounded-xl bg-gray-50/80">
+    <div className="rounded-xl bg-gray-50/80">
       {/* Status Header - Always Visible */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
@@ -139,19 +122,15 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
             }}
           />
           <div className="font-medium text-gray-900">
-            {errorMessage
-              ? t('nisabStatus')
-              : meetsNisab
-                ? t('meetsNisab')
-                : t('belowNisabStatus')}
+            {meetsNisab ? t('meetsNisab') : t('belowNisabStatus')}
           </div>
-          {(isFetching || isFetchingNisab) && (
+          {isFetchingNisab && (
             <div className="h-3 w-3 ml-1 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600"></div>
           )}
-          {errorMessage && (
+          {isOfflineMode && (
             <div className="flex items-center gap-1 text-amber-600">
               <WifiOff className="h-3 w-3" />
-              <span className="text-[10px]">{t('usingLocalCalculation')}</span>
+              <span className="text-[10px]">{t('backupPrices')}</span>
             </div>
           )}
         </div>
@@ -182,44 +161,12 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
             className="overflow-hidden"
           >
             <div className="px-4 pb-4 space-y-4">
-              {/* Error Message */}
-              {errorMessage && (
-                <motion.div
-                  variants={itemVariants}
-                  className="text-sm bg-amber-50 border border-amber-200 text-amber-700 p-3 rounded-lg flex items-start gap-2"
-                >
-                  <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">{friendlyErrorMessage}</p>
-                    <p className="text-xs mt-1">
-                      {nisabInfoText}
-                      {retryCount > 0 && (
-                        <span className="block mt-1">
-                          Tried {retryCount}{" "}
-                          {retryCount === 1 ? "time" : "times"} to reconnect.
-                        </span>
-                      )}
-                      {/* Refresh button in error message - temporarily hidden */}
-                      {/*
-                      <button
-                        onClick={handleRefresh}
-                        className="text-amber-700 font-medium inline-flex items-center hover:underline ml-1"
-                      >
-                        Try again
-                        <RefreshIcon className="h-3 w-3 ml-1" />
-                      </button>
-                      */}
-                    </p>
-                  </div>
-                </motion.div>
-              )}
-
               {/* Explanation */}
               <motion.div
                 variants={itemVariants}
                 className="text-sm text-gray-600 leading-relaxed"
               >
-                {nisabInfoText}
+                {t('nisabTooltip')}
               </motion.div>
 
               {/* Nisab threshold breakdown */}
@@ -232,12 +179,9 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                 >
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('goldNisab')}
-                    {!convertedValues.isDirectGoldPrice && (
-                      <span className="ml-1 text-amber-500 text-[10px] px-1 py-0.5 rounded bg-amber-100/60">{t('converted')}</span>
-                    )}
                   </div>
                   <div className="font-medium text-gray-700">
-                    {formatCurrency(convertedValues.goldThreshold, currency)}
+                    {formatCurrency(thresholds.gold, currency)}
                   </div>
                 </motion.div>
                 <motion.div
@@ -245,33 +189,13 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                 >
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('silverNisab')}
-                    {!convertedValues.isDirectSilverPrice && (
-                      <span className="ml-1 text-amber-500 text-[10px] px-1 py-0.5 rounded bg-amber-100/60">{t('converted')}</span>
-                    )}
                   </div>
                   <div className="font-medium text-gray-700">
-                    {formatCurrency(convertedValues.silverThreshold, currency)}
+                    {formatCurrency(thresholds.silver, currency)}
                   </div>
                 </motion.div>
               </motion.div>
 
-              {/* PKR Warning - Show only when values look suspicious */}
-              {hasSuspiciousValues && (
-                <motion.div
-                  variants={itemVariants}
-                  className="text-sm bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg flex items-start gap-2"
-                >
-                  <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">{t('currencyConversionIssue')}</p>
-                    <p className="text-xs mt-1">
-                      {t('currencyConversionIssueText')}
-                    </p>
-                  </div>
-                </motion.div>
-              )}
-
-              {/* Status Message */}
               <motion.div
                 key={`nisab-status-${meetsNisab ? 'meets' : 'below'}`}
                 variants={itemVariants}
@@ -285,53 +209,22 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                 )}
               >
                 <div className="flex items-center gap-1.5">
-                  {getNisabStatusMessage()}
+                  {message}
                 </div>
               </motion.div>
 
-              {/* Last Updated */}
-              <motion.div
-                variants={itemVariants}
-                className="text-[11px] text-gray-400 flex items-center justify-between"
-              >
-                <div>
-                  {errorMessage ? (
-                    <span className="flex items-center gap-1">
-                      <WifiOff className="h-3 w-3" />
-                      {t('usingLocalCalculation')}
-                    </span>
-                  ) : (
-                    <>
-                      {t('pricesLastUpdated')}{" "}
-                      {metalPrices?.lastUpdated
-                        ? new Date(metalPrices.lastUpdated).toLocaleString()
-                        : new Date().toLocaleString()}
-                      {nisabStatus.currency &&
-                        nisabStatus.currency !== currency && (
-                          <span className="ml-1 text-amber-500">
-                            {t('convertedFrom', { currency: nisabStatus.currency })}
-                          </span>
-                        )}
-                    </>
-                  )}
-                </div>
-
-                {/* Refresh button - temporarily hidden */}
-                {/* 
-                {!isFetching && !isFetchingNisab && (
-                  <motion.button
-                    onClick={handleRefresh}
-                    className="text-gray-400 hover:text-gray-600 flex items-center text-[11px]"
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.97 }}
-                  >
-                    <RefreshIcon className="h-3 w-3 mr-1" />
-                    Refresh
-                  </motion.button>
-                )}
-                */}
-              </motion.div>
-
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                <span>
+                  {t(isOfflineMode ? 'backupAsOf' : 'metalsAsOf', {
+                    date: new Date(metalPrices.lastUpdated).toLocaleString(locale)
+                  })}
+                </span>
+                <button type="button" onClick={handleRefresh} disabled={isFetchingNisab}
+                  className="inline-flex items-center gap-1 text-gray-700 hover:underline disabled:opacity-50">
+                  <RefreshIcon className="h-3 w-3" />
+                  {t('refreshMetals')}
+                </button>
+              </div>
               {/* Offline Indicator */}
               {isOfflineMode && (
                 <motion.div

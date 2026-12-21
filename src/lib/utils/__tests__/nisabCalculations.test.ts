@@ -1,3 +1,4 @@
+import { DEFAULT_METAL_PRICES } from '@/lib/constants/metals'
 import { calculateNisabThresholds, validateNisabValues } from '../nisabCalculations'
 
 // Mock CurrencyConversionService
@@ -123,8 +124,8 @@ describe('calculateNisabThresholds', () => {
 
       // Should have fallen back since 1*85=85 is way below expected range [10000, 18000]
       expect(result.usedFallback).toBe(true)
-      expect(result.goldThreshold).toBe(13648)
-      expect(result.silverThreshold).toBe(1513)
+      expect(result.goldThreshold).toBeCloseTo(DEFAULT_METAL_PRICES.gold * 85, 6)
+      expect(result.silverThreshold).toBeCloseTo(DEFAULT_METAL_PRICES.silver * 612.36, 6)
     })
   })
 

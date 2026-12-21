@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { useZakatStore } from "@/store/zakatStore"
 import { getAssetType } from "@/lib/assets/registry"
 import { TotalHeader } from "./TotalHeader"
@@ -57,6 +58,7 @@ const adaptBreakdown = (
 }
 
 export function Summary({ currency }: { currency: string }) {
+  const t = useTranslations('summary')
   const {
     getTotalCash,
     getTotalStocks,
@@ -90,6 +92,11 @@ export function Summary({ currency }: { currency: string }) {
     getTotalReceivables,
     getTotalLiabilities
   } = useZakatStore()
+
+  const oldQuotes = [
+    ...stockValues.activeStocks.filter(s => s.isStale),
+    ...cryptoValues.coins.filter(c => c.isFallback)
+  ].map(item => item.symbol)
 
   const breakdown = getBreakdown()
   const nisabStatus = getNisabStatus()
@@ -214,6 +221,12 @@ export function Summary({ currency }: { currency: string }) {
           currency={currency}
           key={`nisab-status-${currency}`}
         />
+
+        {oldQuotes.length > 0 && (
+          <p role="status" className="text-sm text-amber-700">
+            {t('previousPrices', { symbols: oldQuotes.join(', ') })}
+          </p>
+        )}
 
         <AssetDistribution
           assetValues={{

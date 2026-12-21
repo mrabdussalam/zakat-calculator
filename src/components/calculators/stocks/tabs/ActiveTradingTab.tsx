@@ -64,7 +64,7 @@ function formatSharesAndPrice(shares: number | undefined, price: number | undefi
         style: 'currency',
         currency: currency,
         minimumFractionDigits: 2,
-        maximumFractionDigits: 2
+        maximumFractionDigits: 6
       })
     : `${currency} 0.00`
 
@@ -399,7 +399,11 @@ export function ActiveTradingTab({
                         <p className="font-mono text-xs font-medium text-white">{holding.symbol}</p>
                       </div>
                       <p className="text-xs text-gray-500">
-                        {formatSharesAndPrice(holding.shares, holding.currentPrice, currency)}
+                        {formatSharesAndPrice(holding.shares, holding.currentPrice, holding.currency || currency)}
+                        {holding.source === 'manual' && <span className="block">Manual price</span>}
+                        {holding.isStale && <span className="block text-amber-700">Previous price</span>}
+                        {holding.marketTime && <span className="block">{holding.marketTime.includes('T') && !isNaN(Date.parse(holding.marketTime))
+                          ? new Date(holding.marketTime).toLocaleString() : holding.marketTime}</span>}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">

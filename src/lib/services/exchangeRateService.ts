@@ -140,7 +140,7 @@ export async function getExchangeRate(from: string, to: string): Promise<number 
   try {
     const data = await fetchExchangeRates(fromUpper, toUpper);
 
-    if (data && data.rates && data.rates[toUpper]) {
+    if (data && data.rates && data.rates[toUpper] && (!data.base || data.base === fromUpper)) {
       console.log(`[ExchangeRateService] Got exchange rate for ${fromUpper} to ${toUpper}: ${data.rates[toUpper]}`);
       return data.rates[toUpper];
     }

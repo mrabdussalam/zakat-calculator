@@ -89,10 +89,6 @@ export function PersonalJewelryForm({
   const {
     metalPrices,
     isPricesLoading,
-    lastUpdated,
-    fetchPrices,
-    updateMetalPrices,
-    extendedPrices,
     getGoldPriceForPurity
   } = useMetalsPrices({ currency });
 
@@ -227,13 +223,13 @@ export function PersonalJewelryForm({
 
   // Get the current gold price based on selected purity
   const getCurrentGoldPrice = useCallback(() => {
-    if (!extendedPrices) {
+    if (isPricesLoading) {
       return metalPrices.gold;
     }
 
     const purityPrice = getGoldPriceForPurity(selectedGoldPurity);
     return purityPrice !== null ? purityPrice : metalPrices.gold;
-  }, [extendedPrices, metalPrices.gold, selectedGoldPurity, getGoldPriceForPurity]);
+  }, [isPricesLoading, metalPrices.gold, selectedGoldPurity, getGoldPriceForPurity]);
 
   // Function to handle individual item purity change
   const handleItemPurityChange = useCallback((categoryId: string, purity: '24K' | '22K' | '21K' | '18K') => {
@@ -368,7 +364,7 @@ export function PersonalJewelryForm({
                     </button>
                   ))}
                 </div>
-                {extendedPrices && (
+                {!isPricesLoading && (
                   <div className="mt-2 text-xs text-gray-600">
                     Current {selectedGoldPurity} gold price: {formatCurrency(getCurrentGoldPrice())} per gram
                   </div>
@@ -607,7 +603,8 @@ export function PersonalJewelryForm({
                   )}
                   <div className="flex items-center">
                     <span className="text-xs text-gray-400">
-                      Prices Last Updated: {new Date(metalPrices.lastUpdated).toLocaleString()}
+                      {isPricesLoading ? 'Waiting for metal prices' :
+                        `${metalPrices.source === 'fallback' ? 'Backup prices' : 'Metal prices'} as of ${new Date(metalPrices.lastUpdated).toLocaleString()}`}
                     </span>
                   </div>
                 </div>
