@@ -1,5 +1,24 @@
 # Change log
 
+## 2026-12-21 · Calculator corrections and contextual Help
+
+- Restored the original dashboard proportions, side-by-side totals, retirement fields, card styles, gold purity choices, tab transitions and weight-conversion highlights. The summary no longer displays the AI explainer. The expanded Help panel contains the question input and compact reference links.
+- Cash, debt, dividend, passive investment and metal fields validate the full expression. Invalid entries show an error and are excluded until corrected. The calculator accepts grouped amounts, leading zeros and expressions such as `2*(100+50)`.
+- The eligibility comparison uses the two decimal places displayed for the balance and nisab. Calculations keep the precision of underlying quotes. A negative net balance yields zero assets available for zakat. Reset requires confirmation and CSV export is available from the mobile summary.
+- Weights stay in grams when the display unit changes. Jewelry and investment gold have separate purities. Silver fineness is configurable. Accessible and restricted retirement balances use separate editable percentages. Restricted funds default to deferred.
+- Adding shares increases the existing position. Crypto entries can be removed separately and manual refresh bypasses the short quote cache. Additional search and quote sources cover supported international exchanges, Berkshire share classes and Litecoin.
+- Cash, metals, stocks and crypto use rates derived from a shared USD table. Missing currencies are supplemented from another feed. Backup conversions are flagged.
+
+### Help and privacy
+
+Set `META_API_KEY` as a server secret to enable questions. Set `ZAKAT_AI_ENABLED=false` to disable AI. The built-in answers remain usable without a key. The assistant uses Muse Ember 1.1 with low reasoning effort. It receives the question and section guidance, never the calculator’s stored balances. Users should leave personal details out of questions. Up to ten replies per topic and language are retained in the current tab. Clear them from Help or reset the calculator.
+
+The request limits are per server process. A multi-instance deployment needs a shared limit for a global spending cap.
+
+### Verification
+
+The production build, TypeScript checks and 288 automated tests passed. Simulated browser checks covered dashboard and input behavior, unit changes, retirement controls, Help, reset confirmation, crypto removal and currency warnings. Live provider checks used synthetic inputs. Visual testing in a full browser and deployment verification remain outstanding.
+
 ## 2026-12-20 · Shared eligibility and zakat calculations
 
 The dashboard, CSV, distribution planner and `POST /api/zakat/calculate` now use the same calculation for all seven asset categories. Personal balances stay in the browser when using the dashboard.
