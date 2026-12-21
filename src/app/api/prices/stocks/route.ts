@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getYahooSession, clearYahooSession, YAHOO_USER_AGENT } from '@/lib/api/yahooSession'
 import { getExchangeRate } from '@/lib/api/exchange-rates'
-import { nasdaqQuote, torontoQuote } from '@/lib/services/stockQuotes'
+import { nasdaqQuote, internationalQuote } from '@/lib/services/stockQuotes'
 
 // Use multiple APIs for better reliability
 const YAHOO_FINANCE_API_URL = 'https://query1.finance.yahoo.com/v8/finance/chart'
@@ -305,16 +305,17 @@ export async function GET(request: Request) {
   }
 
   try {
-    const yahoo = await fetchFromYahooFinance(symbol)
+    const canonical = symbol.replace(/^BRK\.([AB])$/, 'BRK-$1')
+    const yahoo = await fetchFromYahooFinance(canonical)
     const secondary = yahoo ? null : await (
-      symbol.endsWith('.TO') ? torontoQuote(symbol) : nasdaqQuote(symbol)
+      canonical.includes('.') ? internationalQuote(canonical) : nasdaqQuote(canonical)
     ).catch(() => null)
     let price = yahoo?.price ?? secondary?.price ?? null
     let source = yahoo ? 'yahoo-finance' : secondary?.source
     const sourceCurrency = yahoo?.currency ?? secondary?.currency ?? 'USD'
     const marketTime = yahoo?.marketTime ?? secondary?.marketTime
     const triedSources = ['yahoo-finance-v8']
-    if (!yahoo && symbol.endsWith('.TO')) triedSources.push('stockanalysis')
+    if (!yahoo && canonical.includes('.')) triedSources.push('stockanalysis')
     // Providers without currency information are only suitable for US symbols.
     if (price === null && /^[A-Z]{1,6}(-[AB])?$/.test(symbol)) {
       triedSources.push('nasdaq')

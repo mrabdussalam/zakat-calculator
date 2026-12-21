@@ -191,7 +191,7 @@ export interface StocksSlice {
   passiveInvestments?: CurrentPassiveInvestmentState
 
   // Active Trading Actions
-  addActiveStock: (symbol: string, shares: number, manualPrice?: number, currency?: string) => Promise<void>
+  addActiveStock: (symbol: string, shares: number, manualPrice?: number, currency?: string, replaceShares?: boolean) => Promise<void>
   updateActiveStock: (symbol: string, shares: number) => Promise<void>
   removeActiveStock: (symbol: string) => void
   updateStockPrices: (targetCurrency?: string, fromCurrency?: string) => Promise<void>
@@ -299,8 +299,8 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
   },
 
   // Active Trading Actions
-  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency = get().currency) => {
-    symbol = symbol.trim().toUpperCase()
+  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency = get().currency, replaceShares = false) => {
+    symbol = symbol.trim().toUpperCase().replace(/^BRK\.([AB])$/, 'BRK-$1')
     if (!symbol || !Number.isFinite(shares) || shares <= 0) throw new Error('Invalid symbol or shares')
     const startCurrency = get().currency
     const quote = manualPrice === undefined
@@ -308,15 +308,17 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
       : { price: manualPrice, source: 'manual', lastUpdated: new Date().toISOString(), marketTime: undefined }
     if (startCurrency !== get().currency) throw new Error('Currency changed. Please try again.')
     if (!Number.isFinite(quote.price) || quote.price <= 0) throw new Error('Invalid price')
-    const marketValue = roundCurrency(shares * quote.price)
-    const holding = {
-      symbol, shares, currency, currentPrice: quote.price, marketValue,
-      zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
-      lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
-    }
     set(state => {
       const activeStocks = [...state.stockValues.activeStocks]
       const index = activeStocks.findIndex(stock => stock.symbol.toUpperCase() === symbol)
+      const quantity = (!replaceShares && index >= 0 ? activeStocks[index].shares : 0) + shares
+      const marketValue = roundCurrency(quantity * quote.price)
+      if (!Number.isFinite(marketValue) || marketValue > Number.MAX_SAFE_INTEGER) throw new Error('This position is too large.')
+      const holding = {
+        symbol, shares: quantity, currency, currentPrice: quote.price, marketValue,
+        zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
+        lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
+      }
       if (index === -1) activeStocks.push(holding)
       else activeStocks[index] = holding
       const total = roundCurrency(activeStocks.reduce((sum, stock) => sum + stock.marketValue, 0))
@@ -328,7 +330,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
 
   updateActiveStock: async (symbol: string, shares: number) => {
     const existing = get().stockValues.activeStocks.find(stock => stock.symbol === symbol.toUpperCase())
-    await get().addActiveStock(symbol, shares, existing?.source === 'manual' ? existing.currentPrice : undefined)
+    await get().addActiveStock(symbol, shares, existing?.source === 'manual' ? existing.currentPrice : undefined, get().currency, true)
   },
 
   removeActiveStock: (symbol: string) => {

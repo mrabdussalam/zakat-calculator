@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form/input'
 import { Label } from '@/components/ui/label'
@@ -103,32 +103,34 @@ export function ActiveTradingTab({
 }: ActiveTradingTabProps) {
   const sharesInputRef = useRef<HTMLInputElement>(null)
   const [selectedIndex, setSelectedIndex] = useState(-1)
-  const [showManualPrice, setShowManualPrice] = useState(false)
   const [manualPrice, setManualPrice] = useState('')
   const [searchResults, setSearchResults] = useState<StockSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [open, setOpen] = useState(false)
 
-  const handleSearch = async (query: string) => {
-    if (!query) {
-      setSearchResults([])
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const query = search.trim()
+    if (!open || !query) {
+      setIsSearching(false)
       return
     }
-
+    const controller = new AbortController()
     setIsSearching(true)
-    try {
-      const response = await fetch(`/api/search/stocks?q=${encodeURIComponent(query)}`)
-      if (!response.ok) throw new Error('Failed to search stocks')
-      const data = await response.json()
-      setSearchResults(data)
-      setSelectedIndex(-1) // Reset selection when search results change
-    } catch (error) {
-      console.error('Error searching stocks:', error)
-      setSearchResults([])
-    } finally {
-      setIsSearching(false)
-    }
-  }
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/search/stocks?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+        if (!response.ok) throw new Error('No results')
+        const results = await response.json()
+        if (!controller.signal.aborted) setSearchResults(results)
+      } catch {
+        if (!controller.signal.aborted) setSearchResults([])
+      } finally {
+        if (!controller.signal.aborted) setIsSearching(false)
+      }
+    }, 280)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [open, search])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!searchResults.length) return
@@ -169,6 +171,7 @@ export function ActiveTradingTab({
   }
 
   const handleStockSelect = (symbol: string) => {
+    setManualPrice('')
     setNewTicker(symbol)
     setOpen(false)
     // Focus the shares input after a brief delay to ensure the popover has closed
@@ -216,7 +219,7 @@ export function ActiveTradingTab({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent 
-                  className="w-[420px] p-0 overflow-hidden rounded-lg border border-gray-900 bg-gray-950 text-gray-50 shadow-xl animate-in fade-in-80 ring-1 ring-gray-900 ring-opacity-30 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-gray-900 [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-gray-900 [&::-webkit-scrollbar-thumb]:bg-gray-700 [&::-webkit-scrollbar-thumb]:rounded-full [scrollbar-color:theme(colors.gray.700)_theme(colors.gray.900)]" 
+                  className="w-[420px] p-0 overflow-hidden rounded-lg border border-gray-900 bg-gray-950 text-gray-50 shadow-xl animate-in fade-in-80 ring-1 ring-gray-900 ring-opacity-30 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-gray-900 [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-gray-900 [&::-webkit-scrollbar-thumb]:bg-gray-700 [&::-webkit-scrollbar-thumb]:rounded-full [scrollbar-color:theme(colors.gray.700)_theme(colors.gray.900)]"
                   align="start"
                   sideOffset={5}
                   side="bottom"
@@ -226,8 +229,9 @@ export function ActiveTradingTab({
                     <Search className="mr-2 h-4 w-4 shrink-0 text-gray-300" />
                     <input
                       placeholder="Search company or ticker..."
+                      value={search}
                       className="h-10 w-full px-0 text-sm bg-transparent focus:outline-none text-gray-50 placeholder:text-gray-500"
-                      onChange={(e) => handleSearch(e.target.value)}
+                      onChange={(e) => { setSearch(e.target.value); setSelectedIndex(-1); setSearchResults([]) }}
                       onKeyDown={handleKeyDown}
                     />
                   </div>
@@ -244,7 +248,12 @@ export function ActiveTradingTab({
                       </div>
                     ) : searchResults.length === 0 ? (
                       <div className="py-6 text-center text-sm text-gray-500">
-                        No results found
+                        <p>{search.trim() ? 'No matching listing found.' : 'Enter a company name or ticker.'}</p>
+                        {/^[A-Za-z0-9.-]{1,24}$/.test(search.trim()) && (
+                          <button type="button" className="underline" onClick={() => handleStockSelect(search.trim().toUpperCase())}>
+                            Try {search.trim().toUpperCase()} or enter its price manually
+                          </button>
+                        )}
                       </div>
                     ) : (
                       searchResults.map((result, index) => (
@@ -300,9 +309,12 @@ export function ActiveTradingTab({
             </div>
           </div>
 
+          {holdings.some(h => h.symbol === newTicker) && (
+            <p className="text-xs text-gray-600">These shares will be added to your existing position at the latest price.</p>
+          )}
           {error && (
             <div className="space-y-4">
-              <div className="text-sm text-red-500">
+              <div role="alert" className="text-sm text-red-500">
                 {error}
               </div>
               <div className="space-y-2">
@@ -351,11 +363,6 @@ export function ActiveTradingTab({
               <div className="flex justify-between items-center mb-4">
                 <h4 className="text-sm font-medium text-gray-700">Your Holdings</h4>
                 <div className="flex items-center gap-2">
-                  {error && (
-                    <p className="text-xs text-amber-600">
-                      {error}
-                    </p>
-                  )}
                   <Button
                     variant="outline"
                     size="icon"

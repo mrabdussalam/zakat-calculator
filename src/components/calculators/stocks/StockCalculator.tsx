@@ -385,7 +385,7 @@ export function StockCalculator({
           isLoading={isLoading}
           error={error}
           newTicker={newTicker}
-          setNewTicker={setNewTicker}
+          setNewTicker={symbol => { setError(null); setNewTicker(symbol) }}
           newShares={newShares}
           setNewShares={setNewShares}
           inputValues={stockValues}

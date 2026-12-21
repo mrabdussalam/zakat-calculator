@@ -106,8 +106,8 @@ export function CryptoCalculator({
   }
 
   // Handle removing a coin
-  const handleRemoveCoin = (symbol: string) => {
-    removeCoin(symbol)
+  const handleRemoveCoin = (symbol: string, index: number) => {
+    removeCoin(symbol, index)
 
     // Update parent with new totals
     onUpdateValues({
@@ -120,7 +120,7 @@ export function CryptoCalculator({
   const handleRefreshPrices = async () => {
     try {
       setError(null)
-      await updatePrices(currency)
+      await updatePrices(currency, true)
 
       // Update parent with new totals
       onUpdateValues({
@@ -238,7 +238,7 @@ export function CryptoCalculator({
         </div>
 
         {error && (
-          <div className="text-sm text-red-500">
+          <div role="alert" className="text-sm text-red-500">
             {error}
           </div>
         )}
@@ -276,11 +276,6 @@ export function CryptoCalculator({
             <div className="flex justify-between items-center mb-4">
               <h4 className="text-sm font-medium text-gray-700">Your Holdings</h4>
               <div className="flex items-center gap-2">
-                {error && (
-                  <p className="text-xs text-amber-600">
-                    {error}
-                  </p>
-                )}
                 <Button
                   variant="outline"
                   size="icon"
@@ -338,7 +333,8 @@ export function CryptoCalculator({
                       {formatCurrency(coin.marketValue)}
                     </p>
                     <button
-                      onClick={() => handleRemoveCoin(coin.symbol)}
+                      aria-label={`Remove ${coin.quantity} ${coin.symbol}`}
+                      onClick={() => handleRemoveCoin(coin.symbol, index)}
                       className="text-gray-400 hover:text-red-500 transition-colors text-xs"
                     >
                       ×
@@ -353,36 +349,6 @@ export function CryptoCalculator({
           </motion.div>
         )}
       </AnimatePresence>
-
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mt-4"
-          >
-            <motion.div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-800">{error}</p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Temporarily hidden calculator summary
-      {getTotalCrypto() > 0 && (
-        <CalculatorSummary
-          title="Cryptocurrency Portfolio Summary"
-          sections={summaryData.sections}
-          hawlMet={cryptoHawlMet}
-          zakatAmount={zakatableValue * 0.025}
-          footnote={{
-            text: "Cryptocurrency Zakat is calculated at 2.5% of the total value when Hawl is met.",
-            tooltip: "The entire value of your cryptocurrency holdings is considered zakatable."
-          }}
-        />
-      )}
-      */}
 
       {/* Navigation */}
       <CalculatorNav

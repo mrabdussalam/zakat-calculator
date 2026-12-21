@@ -15,10 +15,11 @@ interface CryptoQuote {
   currency: string
 }
 
-export async function getCryptoQuote(symbol: string, currency = 'USD'): Promise<CryptoQuote> {
+export async function getCryptoQuote(symbol: string, currency = 'USD', refresh = false): Promise<CryptoQuote> {
   symbol = symbol.trim().toUpperCase()
   currency = currency.toUpperCase()
   const params = new URLSearchParams({ symbol, currency })
+  if (refresh) params.set('refresh', 'true')
   const response = await fetch(`/api/prices/crypto?${params}`, { cache: 'no-store' })
   const data = await response.json()
   if (!response.ok) throw new CryptoAPIError(data.error || `Quote unavailable for ${symbol}`)

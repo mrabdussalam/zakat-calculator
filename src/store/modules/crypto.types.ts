@@ -29,10 +29,10 @@ export interface CryptoSlice {
 
   // Actions
   addCoin: (symbol: string, quantity: number, currency?: string) => Promise<void>
-  removeCoin: (symbol: string) => void
+  removeCoin: (symbol: string, index?: number) => void
   resetCryptoValues: () => void
   setCryptoHawl: (value: boolean) => void
-  updatePrices: (currency?: string) => Promise<void>
+  updatePrices: (currency?: string, refresh?: boolean) => Promise<void>
   updateCryptoPrices: (targetCurrency: string, fromCurrency?: string) => void
 
   // Getters
