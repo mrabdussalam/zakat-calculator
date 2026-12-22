@@ -2,18 +2,17 @@
 
 import { useState, useEffect } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
-import { ASNAF_CATEGORIES } from '@/store/modules/distribution'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { ArrowLeft } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils'
 import { ZakatDistributionPlanner } from '@/components/distribution/ZakatDistributionPlanner'
 import { motion } from 'framer-motion'
-import { cn } from '@/lib/utils'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 export default function ZakatDistributionPage() {
-    const { getBreakdown, currency, getNisabStatus, distributeEqually } = useZakatStore()
+    const { getBreakdown, currency, fetchNisabData, fetchError, distributeEqually } = useZakatStore()
+    const { combined, nisabStatus } = getBreakdown()
+    const { zakatDue: totalZakat, meetsNisab } = combined
+    const hasThreshold = nisabStatus.nisabValue > 0
     const [isHydrated, setIsHydrated] = useState(false)
     const [shouldAnimate, setShouldAnimate] = useState(false)
 
@@ -22,25 +21,21 @@ export default function ZakatDistributionPage() {
         setIsHydrated(true)
     }, [])
 
-    // Initialize equal distribution when component mounts and after hydration
+    // Direct visits may have no stored quote yet.
     useEffect(() => {
-        if (isHydrated) {
-            distributeEqually()
-        }
-    }, [isHydrated, distributeEqually])
+        if (isHydrated && !hasThreshold) void fetchNisabData()
+    }, [isHydrated, hasThreshold, currency, fetchNisabData])
+
+    useEffect(() => {
+        if (isHydrated && totalZakat > 0) distributeEqually()
+    }, [isHydrated, totalZakat, distributeEqually])
 
     // Animation setup
     useEffect(() => {
         // Small delay to ensure smooth transition
-        setTimeout(() => {
-            setShouldAnimate(true)
-        }, 100)
+        const timer = setTimeout(() => setShouldAnimate(true), 100)
+        return () => clearTimeout(timer)
     }, [])
-
-    const breakdown = getBreakdown()
-    const nisabStatus = getNisabStatus()
-    const totalZakat = breakdown.combined.zakatDue
-    const meetsNisab = nisabStatus.meetsNisab
 
     // Animation variants
     const containerVariants = {
@@ -71,7 +66,11 @@ export default function ZakatDistributionPage() {
         }
     }
 
-    if (!isHydrated) {
+    if (isHydrated && !hasThreshold && fetchError) {
+        return <div role="alert" className="p-6">{fetchError} <Button onClick={fetchNisabData}>Retry</Button></div>
+    }
+
+    if (!isHydrated || !hasThreshold) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-white">
                 <div className="animate-pulse text-gray-400">Loading...</div>

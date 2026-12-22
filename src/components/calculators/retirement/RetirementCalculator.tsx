@@ -1,329 +1,105 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
-import { RetirementValues } from '@/store/types'
 import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/form/input'
-import { Switch } from '@/components/ui/form/switch'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
-import { cn, formatCurrency as formatCurrencyBase } from '@/lib/utils'
 import { InfoIcon } from '@/components/ui/icons'
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent
-} from "@/components/ui/tooltip"
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { CalculatorSummary } from '@/components/ui/calculator-summary'
-import { retirement } from '@/lib/assets/retirement'
-import { AssetValidation } from '@/lib/validation/assetValidation'
-import { toast } from '@/components/ui/toast'
+import { formatCurrency as formatCurrencyBase } from '@/lib/utils'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
-import { CalculatorProps } from '@/types/calculator'
-import { useStoreHydration } from '@/hooks/useStoreHydration'
+import type { CalculatorProps } from '@/types/calculator'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
 
-interface AccountDetails {
-  balance: number
-  taxRate: number
-  penaltyRate: number
-  isWithdrawn: boolean
-  withdrawnAmount: number
-}
+export function RetirementCalculator({ currency, onCalculatorChange, onOpenSummary }: CalculatorProps) {
+  const { retirement: values, updateRetirementValues, getBreakdown } = useZakatStore()
+  const [section, setSection] = useState(values.traditional_401k > 0 ? 'accessible' : 'restricted')
+  useCalculatorReset(true, useCallback(() => setSection('restricted'), []))
+  const restricted = section === 'restricted'
+  const annual = !restricted || values.include_restricted
+  const balance = restricted ? values.pension : values.traditional_401k
+  const taxKey = restricted ? 'restricted_tax_rate' : 'tax_rate'
+  const penaltyKey = restricted ? 'restricted_penalty_rate' : 'penalty_rate'
+  const tax = values[taxKey] ?? 20
+  // New accessible funds have no presumed early-withdrawal penalty. Saved balances keep the prior estimate.
+  const penalty = values[penaltyKey] ?? (restricted || values.traditional_401k || values.traditional_ira ? 10 : 0)
+  const item = getBreakdown().retirement.items[restricted ? 'pension' : 'traditional_accounts']
 
-export function RetirementCalculator({
-  currency,
-  onUpdateValues,
-  onHawlUpdate,
-  onCalculatorChange,
-  onOpenSummary,
-  initialValues = {},
-  initialHawlMet = true
-}: CalculatorProps) {
-  const {
-    retirement: retirementValues,
-    setRetirementValue,
-    retirementHawlMet,
-    setRetirementHawlMet,
-    getRetirementBreakdown
-  } = useZakatStore()
-
-  // Add a state to track if store has been hydrated
-  const isHydrated = useStoreHydration()
-
-  // Get the retirement breakdown
-  const retirementBreakdown = getRetirementBreakdown()
-
-  // Validate breakdown before using
-  const validatedBreakdown = useCallback(() => {
-    const validationResult = AssetValidation.validateBreakdown(retirementBreakdown)
-    if (!validationResult.isValid) {
-      console.error('Retirement breakdown validation failed:', validationResult.errors)
-      toast({
-        title: "Calculation Error",
-        description: "There was an error calculating your retirement breakdown. Please check your inputs.",
-        variant: "destructive"
-      })
-      return null
-    }
-
-    // Show any warnings
-    if (validationResult.warnings.length > 0) {
-      validationResult.warnings.forEach(warning => {
-        toast({
-          title: "Warning",
-          description: warning,
-          variant: "warning"
-        })
-      })
-    }
-
-    return retirementBreakdown
-  }, [retirementBreakdown])
-
-  // Use the validated breakdown
-  const breakdown = validatedBreakdown()
-  const zakatDue = breakdown?.zakatDue || 0
-
-  // State for fund accessibility
-  const [accessibility, setAccessibility] = useState<'accessible' | 'restricted'>('restricted')
-
-  // State for account details
-  const [accountDetails, setAccountDetails] = useState<AccountDetails>({
-    balance: 0,
-    taxRate: 20, // Default tax rate of 20%
-    penaltyRate: 10, // Default penalty rate of 10%
-    isWithdrawn: false,
-    withdrawnAmount: 0
-  })
-
-  // Post-hydration initialization
-  useEffect(() => {
-    if (!isHydrated) return
-
-    setRetirementHawlMet(retirementHawlMet);
-    onHawlUpdate(retirementHawlMet);
-
-    if (retirementValues.traditional_401k > 0) {
-      setAccessibility('accessible')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: retirementValues.traditional_401k,
-        taxRate: 20,
-        penaltyRate: 10,
-        isWithdrawn: false,
-        withdrawnAmount: 0
-      }))
-    } else if (retirementValues.pension > 0) {
-      setAccessibility('restricted')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: retirementValues.pension,
-        isWithdrawn: false,
-        withdrawnAmount: 0
-      }))
-    } else if (retirementValues.other_retirement > 0) {
-      setAccessibility('restricted')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: 0,
-        isWithdrawn: true,
-        withdrawnAmount: retirementValues.other_retirement
-      }))
-    }
-
-    if (onUpdateValues) {
-      onUpdateValues({
-        traditional_401k: retirementValues.traditional_401k || 0,
-        traditional_ira: retirementValues.traditional_ira || 0,
-        roth_401k: retirementValues.roth_401k || 0,
-        roth_ira: retirementValues.roth_ira || 0,
-        pension: retirementValues.pension || 0,
-        other_retirement: retirementValues.other_retirement || 0
-      });
-    }
-  }, [isHydrated, retirementValues, retirementHawlMet, setRetirementHawlMet, onHawlUpdate, onUpdateValues])
-
-  // Set hawl met to true since retirement is always considered to have met hawl
-  useEffect(() => {
-    setRetirementHawlMet(true)
-  }, [setRetirementHawlMet])
-
-  // Sync initial values from store - only run after hydration is complete
-  useEffect(() => {
-    // Only run this effect after hydration to prevent wiping out values during initialization
-    if (!isHydrated) return;
-
-    // Check for accessible funds
-    if (retirementValues.traditional_401k > 0) {
-      setAccessibility('accessible')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: retirementValues.traditional_401k,
-        taxRate: 20,
-        penaltyRate: 10,
-        isWithdrawn: false,
-        withdrawnAmount: 0
-      }))
-    }
-    // Check for locked funds
-    else if (retirementValues.pension > 0) {
-      setAccessibility('restricted')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: retirementValues.pension,
-        isWithdrawn: false,
-        withdrawnAmount: 0
-      }))
-    }
-    // Check for withdrawn funds
-    else if (retirementValues.other_retirement > 0) {
-      setAccessibility('restricted')
-      setAccountDetails(prev => ({
-        ...prev,
-        balance: 0,
-        isWithdrawn: true,
-        withdrawnAmount: retirementValues.other_retirement
-      }))
-    }
-  }, [retirementValues, isHydrated]) // Update when store values change and after hydration
-
-  // Handle store resets
-  const handleStoreReset = useCallback(() => {
-    setAccessibility('restricted');
-    setAccountDetails({
-      balance: 0,
-      taxRate: 20,
-      penaltyRate: 10,
-      isWithdrawn: false,
-      withdrawnAmount: 0
-    });
-    setTimeout(() => {
-      onUpdateValues({
-        traditional_401k: 0,
-        traditional_ira: 0,
-        roth_401k: 0,
-        roth_ira: 0,
-        pension: 0,
-        other_retirement: 0
-      });
-    }, 100);
-  }, [onUpdateValues])
-
-  useCalculatorReset(isHydrated, handleStoreReset)
-
-  // Handle accessibility change
-  const handleAccessibilityChange = (value: string) => {
-    const newAccessibility = value as 'accessible' | 'restricted'
-    const currentBalance = accountDetails.balance
-
-    setAccessibility(newAccessibility)
-
-    if (newAccessibility === 'accessible') {
-      // For accessible funds, store gross amount in traditional_401k
-      // The net calculation will be handled by the retirement asset type
-      setRetirementValue('traditional_401k', currentBalance)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', 0)
-      setRetirementValue('other_retirement', 0)
-    } else {
-      // For locked funds, store in pension
-      setRetirementValue('traditional_401k', 0)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', currentBalance)
-      setRetirementValue('other_retirement', 0)
-    }
+  const accessibility = section
+  const accountDetails = {
+    balance, taxRate: tax, penaltyRate: penalty,
+    isWithdrawn: restricted && values.other_retirement > 0,
+    withdrawnAmount: values.other_retirement
   }
+  const netAmount = item.zakatable
+  const formatCurrency = (amount: number) => formatCurrencyBase(amount, currency)
 
-  // Handle account details update
-  const handleDetailsChange = (field: keyof AccountDetails, value: number) => {
-    setAccountDetails(prev => ({
-      ...prev,
-      [field]: value
-    }))
+  const deductions = (
+    <>
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="taxRate">Estimated Tax Rate</Label>
+          <Tooltip>
+            <TooltipTrigger>
+              <InfoIcon className="h-4 w-4 text-gray-400" />
+            </TooltipTrigger>
+            <TooltipContent>
+              Percentage of your account balance that would be deducted for taxes if withdrawn early
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <div className="relative">
+          <AmountInput
+            id="taxRate"
+            maximum={100} showZero
+            value={tax}
+            onAmount={amount => updateRetirementValues({ [taxKey]: amount })}
+            placeholder="e.g., 20"
+            className="pr-8 text-sm bg-white"
+          />
+          <div className="absolute top-0 h-10 right-3 pointer-events-none flex items-center">
+            <span className="text-sm font-medium text-gray-600">%</span>
+          </div>
+        </div>
+      </div>
 
-    if (accessibility === 'accessible') {
-      const balance = field === 'balance' ? value : accountDetails.balance
-
-      // For accessible funds, store gross amount in traditional_401k
-      setRetirementValue('traditional_401k', balance)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', 0)
-      setRetirementValue('other_retirement', 0)
-    } else if (field === 'balance') {
-      // For locked funds, store in pension
-      setRetirementValue('traditional_401k', 0)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', value)
-      setRetirementValue('other_retirement', 0)
-    } else if (field === 'withdrawnAmount') {
-      // For withdrawn amounts, store in other_retirement
-      setRetirementValue('traditional_401k', 0)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', accountDetails.balance)
-      setRetirementValue('other_retirement', value)
-    }
-  }
-
-  // Toggle withdrawn funds option
-  const handleWithdrawnToggle = (checked: boolean) => {
-    setAccountDetails(prev => ({
-      ...prev,
-      isWithdrawn: checked,
-      withdrawnAmount: checked ? prev.withdrawnAmount : 0
-    }))
-
-    if (!checked) {
-      // Clear all values when toggling off withdrawn
-      setRetirementValue('traditional_401k', 0)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', accountDetails.balance)
-      setRetirementValue('other_retirement', 0)
-    } else if (accountDetails.withdrawnAmount > 0) {
-      // If there's already a withdrawn amount, update the store
-      setRetirementValue('traditional_401k', 0)
-      setRetirementValue('traditional_ira', 0)
-      setRetirementValue('roth_401k', 0)
-      setRetirementValue('roth_ira', 0)
-      setRetirementValue('pension', accountDetails.balance)
-      setRetirementValue('other_retirement', accountDetails.withdrawnAmount)
-    }
-  }
-
-  // Calculate net amount for accessible funds
-  const calculateNetAmount = (balance: number, taxRate: number, penaltyRate: number) => {
-    if (balance <= 0) return 0
-    const taxAmount = (taxRate / 100) * balance
-    const penaltyAmount = (penaltyRate / 100) * balance
-    return balance - taxAmount - penaltyAmount
-  }
-
-  // Format currency helper
-  const formatCurrency = (value: number) => formatCurrencyBase(value, currency)
-
-  // Calculate results for display
-  const netAmount = accessibility === 'accessible'
-    ? calculateNetAmount(accountDetails.balance, accountDetails.taxRate, accountDetails.penaltyRate)
-    : accountDetails.isWithdrawn
-      ? accountDetails.withdrawnAmount
-      : 0
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="penaltyRate">Early Withdrawal Penalty</Label>
+          <Tooltip>
+            <TooltipTrigger>
+              <InfoIcon className="h-4 w-4 text-gray-400" />
+            </TooltipTrigger>
+            <TooltipContent>
+              Percentage penalty applied for withdrawing before retirement age
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <div className="relative">
+          <AmountInput
+            id="penaltyRate"
+            maximum={100} showZero
+            value={penalty}
+            onAmount={amount => updateRetirementValues({ [penaltyKey]: amount })}
+            placeholder="e.g., 10"
+            className="pr-8 text-sm bg-white"
+          />
+          <div className="absolute top-0 h-10 right-3 pointer-events-none flex items-center">
+            <span className="text-sm font-medium text-gray-600">%</span>
+          </div>
+        </div>
+      </div>
+      {tax + penalty > 100 && (
+        <p role="alert" className="text-sm text-red-600">Combined deductions exceed 100%. This balance contributes zero until corrected.</p>
+      )}
+    </>
+  )
 
   // Prepare summary sections based on accessibility
-  const summaryItems = accessibility === 'accessible' ? [
+  const summaryItems = annual ? [
     {
       title: "Account Details",
       items: [
@@ -418,7 +194,7 @@ export function RetirementCalculator({
         <FAQ
           title="Retirement Accounts"
           description="Determine if your retirement funds are accessible and calculate Zakat accordingly."
-          items={ASSET_FAQS.retirement}
+          topic="retirement"
           defaultOpen={false}
         />
       </div>
@@ -434,7 +210,7 @@ export function RetirementCalculator({
             </div>
             <RadioGroup
               value={accessibility}
-              onValueChange={(value) => handleAccessibilityChange(value)}
+              onValueChange={setSection}
               className="grid grid-cols-2 gap-4"
             >
               <RadioGroupCard
@@ -461,81 +237,20 @@ export function RetirementCalculator({
                   Enter the total value of your retirement savings (401k, IRA, pension funds). You can find this in your retirement account summary or brokerage statement.
                 </p>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-3 flex items-center">
+                  <div className="absolute top-0 h-10 left-3 pointer-events-none flex items-center">
                     <span className="text-sm font-medium text-gray-900">{currency}</span>
                   </div>
-                  <Input
+                  <AmountInput
                     id="balance"
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={accountDetails.balance || ''}
-                    onChange={(e) => handleDetailsChange('balance', parseFloat(e.target.value) || 0)}
+                    value={balance}
+                    onAmount={amount => updateRetirementValues({ traditional_401k: amount, tax_rate: tax, penalty_rate: penalty })}
                     placeholder="e.g., 50,000"
                     className="pl-12 text-sm bg-white"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="taxRate">Estimated Tax Rate</Label>
-                  <Tooltip>
-                    <TooltipTrigger>
-                      <InfoIcon className="h-4 w-4 text-gray-400" />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      Percentage of your account balance that would be deducted for taxes if withdrawn early
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="taxRate"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    value={accountDetails.taxRate || ''}
-                    onChange={(e) => handleDetailsChange('taxRate', parseFloat(e.target.value) || 0)}
-                    placeholder="e.g., 20"
-                    className="pr-8 text-sm bg-white"
-                  />
-                  <div className="absolute inset-y-0 right-3 flex items-center">
-                    <span className="text-sm font-medium text-gray-600">%</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="penaltyRate">Early Withdrawal Penalty</Label>
-                  <Tooltip>
-                    <TooltipTrigger>
-                      <InfoIcon className="h-4 w-4 text-gray-400" />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      Percentage penalty applied for withdrawing before retirement age
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="penaltyRate"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    value={accountDetails.penaltyRate || ''}
-                    onChange={(e) => handleDetailsChange('penaltyRate', parseFloat(e.target.value) || 0)}
-                    placeholder="e.g., 10"
-                    className="pr-8 text-sm bg-white"
-                  />
-                  <div className="absolute inset-y-0 right-3 flex items-center">
-                    <span className="text-sm font-medium text-gray-600">%</span>
-                  </div>
-                </div>
-              </div>
+              {deductions}
             </div>
           </section>
         ) : (
@@ -548,21 +263,24 @@ export function RetirementCalculator({
                 </p>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-blue-50/50 rounded-lg border border-blue-100">
+                  <button type="button" aria-pressed={!!annual}
+                    onClick={() => updateRetirementValues({ include_restricted: true })}
+                    className="text-left p-4 bg-blue-50/50 rounded-lg border border-blue-100 aria-pressed:border-gray-900">
                     <div className="mb-2">
                       <p className="text-[10px] font-medium text-gray-900 uppercase tracking-widest">View 1</p>
                       <h4 className="text-sm font-medium text-gray-900">Annual Payment</h4>
                     </div>
                     <p className="text-sm text-gray-600">Pay Zakat yearly on the estimated amount you would receive after penalties and taxes (2.5% of net withdrawable amount).</p>
-                  </div>
-
-                  <div className="p-4 bg-blue-50/50 rounded-lg border border-blue-100">
+                  </button>
+                  <button type="button" aria-pressed={!annual}
+                    onClick={() => updateRetirementValues({ include_restricted: false })}
+                    className="text-left p-4 bg-blue-50/50 rounded-lg border border-blue-100 aria-pressed:border-gray-900">
                     <div className="mb-2">
                       <p className="text-[10px] font-medium text-gray-900 uppercase tracking-widest">View 2</p>
                       <h4 className="text-sm font-medium text-gray-900">Defer Payment</h4>
                     </div>
                     <p className="text-sm text-gray-600">Delay Zakat until funds are accessible. Then pay on total balance and consider previous years.</p>
-                  </div>
+                  </button>
                 </div>
 
                 <p className="text-xs text-gray-500">See FAQ above for detailed guidance from the Fiqh Council of North America.</p>
@@ -572,83 +290,37 @@ export function RetirementCalculator({
               <div className="space-y-2">
                 <Label htmlFor="recordBalance">Account Balance</Label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-3 flex items-center">
+                  <div className="absolute top-0 h-10 left-3 pointer-events-none flex items-center">
                     <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                   </div>
-                  <Input
+                  <AmountInput
                     id="recordBalance"
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={accountDetails.balance || ''}
-                    onChange={(e) => handleDetailsChange('balance', parseFloat(e.target.value) || 0)}
-                    placeholder="Enter account balance (for record only)"
+                    value={balance}
+                    onAmount={amount => updateRetirementValues({ pension: amount })}
+                    placeholder={annual ? 'Enter account balance' : 'Enter account balance (for record only)'}
                     className="pl-12 text-sm bg-white"
                   />
                 </div>
                 <p className="text-xs text-gray-500">
-                  This value is for record-keeping only and will not be included in Zakat calculations
+                  {annual ? 'The net amount after taxes and penalties will be included in Zakat calculations.'
+                    : 'This value is for record-keeping only and will not be included in Zakat calculations'}
                 </p>
               </div>
-
-              {/* Option for withdrawn funds using Switch - Commented out for future use
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="hasWithdrawn" className="text-sm text-gray-700">
-                    I have withdrawn funds from my retirement account
-                  </Label>
-                  <Switch
-                    id="hasWithdrawn"
-                    checked={accountDetails.isWithdrawn}
-                    onCheckedChange={handleWithdrawnToggle}
-                  />
-                </div>
-
-                {accountDetails.isWithdrawn && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="withdrawnAmount">Withdrawn Amount (After Taxes & Penalties)</Label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-3 flex items-center">
-                        <span className="text-sm font-medium text-gray-900">{currency}</span>
-                      </div>
-                      <Input
-                        id="withdrawnAmount"
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={accountDetails.withdrawnAmount}
-                        onChange={(e) => handleDetailsChange('withdrawnAmount', parseFloat(e.target.value) || 0)}
-                        placeholder="Enter withdrawn amount"
-                        className="pl-12 text-sm bg-white"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-              */}
-
-              {/* Informational message about deferring Zakat - Commented out for future use
-              <div className="p-4 rounded-lg border border-orange-100 bg-orange-50/50">
-                <p className="text-sm text-gray-600">
-                  The recommended approach is to defer Zakat on locked retirement accounts until you can access the funds. 
-                  Paying Zakat on inaccessible funds may not be beneficial and can place an unnecessary burden.
-                </p>
-              </div>
-              */}
+              {annual && deductions}
             </div>
           </section>
         )}
 
-        {(accessibility === 'accessible' || accountDetails.isWithdrawn || accountDetails.balance > 0) && breakdown && (
+        {(accessibility === 'accessible' || accountDetails.isWithdrawn || accountDetails.balance > 0) && (
           <section>
             <CalculatorSummary
               title="Retirement Account Summary"
               description="Review your retirement account details and calculated Zakat."
               sections={summaryItems}
               hawlMet={true}
-              zakatAmount={zakatDue}
+              zakatAmount={item.zakatDue}
               currency={currency}
-              footnote={accessibility === 'accessible' ? {
+              footnote={annual ? {
                 text: "Zakat is calculated on the net amount after taxes and penalties.",
                 tooltip: "This ensures you only pay Zakat on the amount you can actually access."
               } : accountDetails.isWithdrawn ? {
@@ -671,4 +343,4 @@ export function RetirementCalculator({
       />
     </div>
   )
-} 
+}

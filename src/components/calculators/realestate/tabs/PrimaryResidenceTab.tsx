@@ -5,7 +5,6 @@ import { Label } from '@/components/ui/form/label'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { Alert } from '@/components/ui/alert'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 
 export interface PrimaryResidenceTabProps {
   values: RealEstateValues
@@ -30,7 +29,7 @@ export function PrimaryResidenceTab({
           <FAQ
             title="Primary Residence"
             description="Primary residence used for personal accommodation is exempt from Zakat."
-            items={ASSET_FAQS.realestate.primary}
+            topic="primary"
             defaultOpen={false}
           />
         </div>

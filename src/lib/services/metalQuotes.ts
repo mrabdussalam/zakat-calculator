@@ -1,4 +1,4 @@
-import { getExchangeRate } from '@/lib/api/exchange-rates'
+import { getFxQuote } from '@/lib/services/exchangeRateService'
 import { DEFAULT_METAL_PRICES, FALLBACK_METAL_DATE } from '@/lib/constants/metals'
 import { CacheValidationService } from './cacheValidation'
 
@@ -74,10 +74,10 @@ export async function getMetalQuote(currency: string, refresh = false) {
   const useCache = !refresh && cached && Date.now() - cached.fetched < 60_000
   const quote = useCache && cached ? cached.quote
     : await (pending ??= fetchPair().finally(() => { pending = undefined }))
-  const rate = await getExchangeRate('USD', currency)
+  const { rate, fxFallback } = await getFxQuote('USD', currency)
   if (!rate || !Number.isFinite(rate) || rate <= 0) throw new Error('Exchange rate unavailable')
   return {
-    ...quote,
+    ...quote, fxFallback,
     gold: quote.gold * rate,
     silver: quote.silver * rate,
     timestamp: Date.parse(quote.lastUpdated),

@@ -1,5 +1,5 @@
 import { DEFAULT_MAPPINGS, SYMBOL_TO_ID, priority } from '@/data/crypto-mappings'
-import { getExchangeRate } from '@/lib/api/exchange-rates'
+import { getFxQuote } from '@/lib/services/exchangeRateService'
 import { FALLBACK_CRYPTO_DATES, FALLBACK_CRYPTO_PRICES } from '@/lib/constants/crypto'
 
 type Quote = { price: number; source: string; lastUpdated: string }
@@ -7,11 +7,11 @@ type Quote = { price: number; source: string; lastUpdated: string }
 // CoinGecko has a shared rate limit. Keep unit prices in USD and convert per request.
 const prices = new Map<string, { quote: Quote; fetched: number }>()
 const pending = new Map<string, Promise<Quote | null>>()
-const coinbasePairs = new Set([...Object.keys(DEFAULT_MAPPINGS), 'LINK', 'USDC', 'SHIB', 'AVAX'])
+const coinbasePairs = new Set([...Object.keys(DEFAULT_MAPPINGS), 'LINK', 'USDC', 'SHIB', 'AVAX', 'LTC'])
 
-async function getQuote(symbol: string, id: string) {
+async function getQuote(symbol: string, id: string, refresh: boolean) {
   const cached = prices.get(id)
-  if (cached && Date.now() - cached.fetched < 30_000) return cached.quote
+  if (!refresh && cached && Date.now() - cached.fetched < 30_000) return cached.quote
   const existing = pending.get(id)
   if (existing) return existing
   const request = fetchQuote(symbol, id).then(quote => {
@@ -76,14 +76,14 @@ export async function GET(request: Request) {
   if (!symbol || !Object.hasOwn(SYMBOL_TO_ID, symbol) || !/^[A-Z]{3}$/.test(currency)) {
     return Response.json({ error: 'Unsupported cryptocurrency symbol or currency' }, { status: 400, headers })
   }
-  const quote = await getQuote(symbol, SYMBOL_TO_ID[symbol])
+  const quote = await getQuote(symbol, SYMBOL_TO_ID[symbol], params.get('refresh') === 'true')
   if (!quote) return Response.json({ error: `No quote available for ${symbol}` }, { status: 503, headers })
-  const rate = await getExchangeRate('USD', currency)
+  const { rate, fxFallback } = await getFxQuote('USD', currency)
   if (!rate || rate <= 0 || !Number.isFinite(rate)) {
     return Response.json({ error: 'Currency conversion unavailable' }, { status: 503, headers })
   }
   return Response.json({
-    ...quote, price: quote.price * rate, symbol, coinId: SYMBOL_TO_ID[symbol],
+    ...quote, fxFallback, price: quote.price * rate, symbol, coinId: SYMBOL_TO_ID[symbol],
     name: priority[symbol]?.name ?? SYMBOL_TO_ID[symbol], sourceCurrency: 'USD', currency,
     conversionApplied: currency !== 'USD', isFallback: quote.source === 'fallback'
   }, { headers })

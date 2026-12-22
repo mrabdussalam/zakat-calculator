@@ -343,6 +343,7 @@ export function useDashboardCurrencyConversion({
             if (typeof zakatStore.updateRetirementValues === 'function') {
               // Use a single update method if available
               const convertedValues = Object.entries(zakatStore.retirement).reduce((acc, [key, value]) => {
+                if (key.endsWith('_rate')) return acc
                 if (typeof value === 'number') {
                   acc[key] = convertValue(value, fromCurrency);
                 } else {
@@ -355,7 +356,7 @@ export function useDashboardCurrencyConversion({
             } else {
               // Otherwise, update properties individually, which is safer than bulk updates
               Object.entries(zakatStore.retirement).forEach(([key, value]) => {
-                if (typeof value === 'number' && typeof zakatStore.setRetirementValue === 'function') {
+                if (!key.endsWith('_rate') && typeof value === 'number' && typeof zakatStore.setRetirementValue === 'function') {
                   zakatStore.setRetirementValue(key as keyof RetirementValues, convertValue(value, fromCurrency));
                 }
               });

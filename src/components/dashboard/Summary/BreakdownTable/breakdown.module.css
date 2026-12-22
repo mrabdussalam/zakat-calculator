@@ -1,0 +1,30 @@
+.table {
+  container-type: inline-size;
+  margin-top: 2rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.row, .header {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  font-size: .75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.header { padding: .625rem 1rem; color: #6b7280; }
+.header > :not(:first-child), .row > :not(:first-child) { text-align: right; }
+.row small { display: none; }
+@container (max-width: 37rem) {
+  .header { display: none; }
+  .row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .row > :first-child { grid-column: 1 / -1; }
+  .row small { display: block; color: #6b7280; font-size: .6875rem; font-weight: 400; margin-bottom: .125rem; }
+  .row > :nth-child(2) { text-align: left; }
+}
+@container (max-width: 23rem) {
+  .row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+  .row > :not(:first-child) { display: flex; justify-content: space-between; gap: .75rem; }
+  .row small { text-align: left; }
+}

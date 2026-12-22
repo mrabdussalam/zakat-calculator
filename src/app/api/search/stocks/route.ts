@@ -1,3 +1,4 @@
+import { searchListings } from '@/lib/services/stockQuotes'
 import { NextResponse } from 'next/server'
 import { getYahooSession, clearYahooSession, YAHOO_USER_AGENT } from '@/lib/api/yahooSession'
 
@@ -148,7 +149,7 @@ function searchOfflineFallback(query: string) {
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const query = searchParams.get('q')
+    const query = searchParams.get('q')?.trim()
     const ip = request.headers.get('x-forwarded-for') || 'unknown'
 
     if (isRateLimited(ip)) {
@@ -158,7 +159,7 @@ export async function GET(request: Request) {
       )
     }
 
-    if (!query) {
+    if (!query || query.length > 80) {
       return NextResponse.json(
         { error: 'Search query is required' },
         { status: 400 }
@@ -168,7 +169,7 @@ export async function GET(request: Request) {
     updateRateLimit(ip)
     console.log('Searching stocks:', query)
 
-    const quotes = await searchYahooFinance(query)
+    const quotes = await searchYahooFinance(query).catch(() => [])
 
     const results = quotes
       .filter((quote: Quote) => {
@@ -185,11 +186,16 @@ export async function GET(request: Request) {
       }))
       .sort((a: { score?: number }, b: { score?: number }) => (b.score || 0) - (a.score || 0))
 
-    return new NextResponse(JSON.stringify(results), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-      },
+    // Fall back to a second searchable directory when Yahoo has no listing.
+    const alternate = results.length ? [] : await searchListings(query).catch(() => [])
+    const all = [...results, ...alternate, ...searchOfflineFallback(query.replace(/^BRK\./i, 'BRK-'))]
+    const distinct = new Map<string, typeof all[number]>()
+    for (const entry of all) {
+      const symbol = entry.symbol.toUpperCase().replace(/^BRK\.([AB])$/, 'BRK-$1')
+      if (!distinct.has(symbol)) distinct.set(symbol, { ...entry, symbol })
+    }
+    return NextResponse.json([...distinct.values()].slice(0, 15), {
+      headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300' }
     })
   } catch (error) {
     console.error('Stock Search API Error:', error)

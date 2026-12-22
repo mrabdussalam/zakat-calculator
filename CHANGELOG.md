@@ -1,5 +1,51 @@
 # Change log
 
+## 2026-12-21 · Calculator corrections and contextual Help
+
+- Restored the original dashboard proportions, side-by-side totals, retirement fields, card styles, gold purity choices, tab transitions and weight-conversion highlights. The summary no longer displays the AI explainer. The expanded Help panel contains the question input and compact reference links.
+- Cash, debt, dividend, passive investment and metal fields validate the full expression. Invalid entries show an error and are excluded until corrected. The calculator accepts grouped amounts, leading zeros and expressions such as `2*(100+50)`.
+- The eligibility comparison uses the two decimal places displayed for the balance and nisab. Calculations keep the precision of underlying quotes. A negative net balance yields zero assets available for zakat. Reset requires confirmation and CSV export is available from the mobile summary.
+- Weights stay in grams when the display unit changes. Jewelry and investment gold have separate purities. Silver fineness is configurable. Accessible and restricted retirement balances use separate editable percentages. Restricted funds default to deferred.
+- Adding shares increases the existing position. Crypto entries can be removed separately and manual refresh bypasses the short quote cache. Additional search and quote sources cover supported international exchanges, Berkshire share classes and Litecoin.
+- Cash, metals, stocks and crypto use rates derived from a shared USD table. Missing currencies are supplemented from another feed. Backup conversions are flagged.
+- Payment calculations now use decimal arithmetic for half-cent cases. With nisab met, $1,288.60 of qualifying assets yields $32.22. Regression tests cover deductions, passive investments, retirement rates, metal weights, many small holdings, CSV exports and distribution totals.
+- The Summary table keeps its original maximum column widths and adjusts the spacing around amounts when the panel narrows. The final column stays reachable by scrolling within the table if the columns cannot fit together (#33).
+
+### Help and privacy
+
+Set `META_API_KEY` as a server secret to enable questions. Set `ZAKAT_AI_ENABLED=false` to disable AI. The built-in answers remain usable without a key. The assistant uses Muse Ember 1.1 with low reasoning effort. It receives the question and section guidance, never the calculator’s stored balances. Users should leave personal details out of questions. Up to ten replies per topic and language are retained in the current tab. Clear them from Help or reset the calculator.
+
+The request limits are per server process. A multi-instance deployment needs a shared limit for a global spending cap.
+
+### Verification
+
+The local and PR builds each passed 298 tests, TypeScript checks and a production build. Lint completed with the same 100 warnings as before the stress test.
+
+- Each isolated build handled 10,000 local calculation requests at up to 20 concurrent requests. All 9,000 valid results agreed with the expected amounts and all 1,000 invalid submissions returned HTTP 400. The 95th percentile was 22 ms on this machine.
+- Chrome checks covered 15 viewport widths from 320 to 1,920 pixels, including expanded nisab at 390 and 540 pixels. Rapid edits, saved balances, tab and metal unit transitions, retirement inputs, CSV export and reset passed.
+- Simulated outages covered metals, stocks, crypto and exchange rates. With a simulated provider, the Help endpoint accepted eight of 64 simultaneous questions from one client and rate-limited the remaining 56. These tests did not load-test external services or a deployed site.
+
+## 2026-12-20 · Shared eligibility and zakat calculations
+
+The dashboard, CSV, distribution planner and `POST /api/zakat/calculate` now use the same calculation for all seven asset categories. Personal balances stay in the browser when using the dashboard.
+
+- **Nisab and payment.** The calculator compares net qualifying wealth with the lower value of 85 g of gold or 612.36 g of silver. It shows zero due below nisab and charges 2.5% on the full qualifying balance at or above nisab. Qualifying balances remain visible below the threshold.
+- **Exemptions and debts.** Primary homes, personal-use metals, locked retirement funds and other exempt balances stay out of the eligibility check. The calculation counts net rent, eligible retirement funds and qualifying receivables. It deducts short-term debt and the annual portion of long-term debt once, even if receivables have not completed Hawl.
+- **Mixed balances.** Enter the portion you’re including for this zakat year. For example, if $7,000 of a $10,000 cash balance qualifies, enter $7,000. The dashboard no longer asks for a single Hawl decision for a whole category. Older saves retain their amounts and show a review reminder if a category was excluded. The CSV omits the Hawl status column. Explicit API settings remain supported.
+- **Totals.** Each category, expanded row and CSV entry follows the portfolio decision. Deductions appear as negative contributions when zakat is due. Preset distribution amounts reconcile to cents.
+
+With test prices of $100 per gram of gold and $2 per gram of silver, the threshold is $1,224.72. A cash balance of $1,224.71 owes $0, the threshold balance owes $30.62, and $5,000 owes $125 if Hawl is met. Adding $4,000 of deductible payments to that last example reduces the qualifying balance to $1,000 and the amount due to $0.
+
+### Verification
+
+Production builds and all 240 automated tests passed in the Replit copy and the GitHub-based checkout. A simulated browser with fixed metal quotes confirmed the dashboard, API, CSV and distribution planner agree for balances below and above nisab. Boundary checks covered the exact threshold, the cent below it, Hawl changes, debt deductions, collectible receivables and an exempt primary home. Additional checks confirmed that a saved exclusion triggers a review reminder, the entered balance counts, and the reminder stays dismissed after reload.
+
+### Calculation API
+
+The original `values`, `metalPrices` and boolean `hawlMet` request fields are supported. Prices must be positive and expressed per gram in the same currency as all amounts. The optional `currency` defaults to USD. The response includes the net balance in `zakatableAmount`, the threshold in `nisabThreshold`, and the payment in `zakatDue`.
+
+The flat `values` object also accepts active stock and crypto market values as `stocks` and `crypto`, `passive_stock_value` with optional `passive_stock_zakatable` (default 30%), `total_dividend_earnings`, `fund_value`, `is_passive_fund`, retirement and real estate fields, `receivables`, `short_term_liabilities` and `long_term_liabilities_annual`. For individual category settings, send `hawlMet` as an object using `cash`, `metals`, `stocks`, `retirement`, `real_estate`, `crypto` and `debt`. Omitted categories default to true.
+
 ## 2026-12-20 · Market prices and dashboard summary
 
 ### What changed
@@ -13,6 +59,6 @@
 
 The production build, TypeScript checks and 219 automated tests passed. Local checks covered gold and silver, AAPL, MSFT, BRK-B, SHOP.TO, SPY, VOO, BTC, ETH, SOL, DOGE, LINK, USDC and SHIB. A simulated browser test checked saved holdings, a manual stock price, the summary totals and the metal refresh button. Quote availability and delays vary by provider.
 
-### Known calculation issue
+### Calculation issue resolved in the following update
 
-This update leaves the existing eligibility rules unchanged. The dashboard and CSV can show 2.5% due below nisab. The dashboard eligibility check also omits debt and receivable adjustments and can count an exempt home. The separate `/api/zakat/calculate` endpoint checks cash against the gold threshold. For example, with a full lunar year completed and $5,000 in cash between the silver and gold thresholds, the dashboard shows $125 due and that endpoint returns $0. Verify eligibility independently before using a result.
+The original pricing update left different eligibility checks in the dashboard and calculation API. The shared calculation update above resolves that mismatch.

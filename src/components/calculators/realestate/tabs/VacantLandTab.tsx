@@ -3,7 +3,6 @@
 import { Input } from '@/components/ui/form/input'
 import { Label } from '@/components/ui/form/label'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { cn } from '@/lib/utils'
@@ -40,7 +39,7 @@ export function VacantLandTab({
           <FAQ
             title="Vacant Land"
             description="Zakat is due on vacant land when it is sold or if it was purchased with the intention of resale."
-            items={ASSET_FAQS.realestate.vacant}
+            topic="vacant"
             defaultOpen={false}
           />
         </div>

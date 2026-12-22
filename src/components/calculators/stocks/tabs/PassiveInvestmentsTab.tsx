@@ -20,14 +20,14 @@ import {
   TooltipContent,
   TooltipProvider
 } from "@/components/ui/tooltip"
-import { StockValues } from '@/lib/assets/stocks'
+import { passiveFundBase, type StockValues } from '@/lib/assets/stocks'
+import { sumAmounts } from '@/lib/utils/currency'
 import { Investment } from '@/lib/assets/types'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { cn, evaluateExpression } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { debounce } from 'lodash'
 import { CheckIcon } from '@radix-ui/react-icons'
 import { BrokerInfo } from '@/components/ui/broker-info'
@@ -376,7 +376,7 @@ export function PassiveInvestmentsTab({
 
   // Memoize total market value calculation
   const totalMarketValue = useMemo(() =>
-    investments.reduce((sum, inv) => sum + (inv.marketValue || 0), 0),
+    sumAmounts(investments.map(inv => inv.marketValue || 0)),
     [investments]
   )
 
@@ -398,7 +398,7 @@ export function PassiveInvestmentsTab({
   // Calculate zakatable value based on method
   const calculateZakatableValue = useCallback(() => {
     if (method === 'quick') {
-      return totalMarketValue * 0.3
+      return passiveFundBase(totalMarketValue)
     } else {
       const company_cash = Number(inputValues.company_cash || 0)
       const company_receivables = Number(inputValues.company_receivables || 0)
@@ -422,66 +422,21 @@ export function PassiveInvestmentsTab({
       [fieldId]: inputValue
     }))
 
+    let value = 0
     try {
-      // Allow empty input
-      if (!inputValue) {
-        if (fieldId === 'total_market_value') {
-          setInvestments([{
-            id: 'total',
-            name: 'Total Passive Investments',
-            shares: 1,
-            pricePerShare: 0,
-            marketValue: 0
-          }])
-        } else {
-          // For detailed method fields, pass empty string to parent
-          const event = { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>
-          onValueChange(fieldId, event)
-        }
-        setErrors(prev => prev.filter(e => e.field !== fieldId))
-        return
-      }
-
-      // Only evaluate if the expression is complete (not ending with an operator or open parenthesis)
-      if (!/[+\-*/.()]$/.test(inputValue) && !/\(\s*$/.test(inputValue)) {
-        try {
-          // Evaluate arithmetic expression
-          const value = evaluateExpression(inputValue)
-
-          // Validate the numeric result
-          const error = validateNumericInput(value, MAX_PRICE_VALUE)
-          if (error) {
-            setErrors(prev => [...prev.filter(e => e.field !== fieldId), { field: fieldId, message: error }])
-            return
-          }
-
-          // Update the appropriate state based on the field
-          if (fieldId === 'total_market_value') {
-            setErrors(prev => prev.filter(e => e.field !== fieldId))
-            setInvestments([{
-              id: 'total',
-              name: 'Total Passive Investments',
-              shares: 1,
-              pricePerShare: value,
-              marketValue: value
-            }])
-          } else {
-            // For detailed method fields, pass numeric value to parent
-            const event = { target: { value: value.toString() } } as React.ChangeEvent<HTMLInputElement>
-            onValueChange(fieldId, event)
-          }
-        } catch (evalError) {
-          console.warn('Error evaluating expression:', evalError)
-          // Only show error if the expression is complete and invalid
-          setErrors(prev => [...prev.filter(e => e.field !== fieldId), { field: fieldId, message: 'Invalid arithmetic expression' }])
-        }
-      }
+      value = evaluateExpression(inputValue)
+      const error = validateNumericInput(value, MAX_PRICE_VALUE)
+      if (inputValue && error) throw new Error(error)
+      setErrors(prev => prev.filter(e => e.field !== fieldId))
     } catch (error) {
-      console.warn('Error processing input:', error)
-      // Only show error if the expression is complete
-      if (!/[+\-*/.]$/.test(inputValue) && !/\(\s*$/.test(inputValue)) {
-        setErrors(prev => [...prev.filter(e => e.field !== fieldId), { field: fieldId, message: 'Invalid arithmetic expression' }])
-      }
+      value = 0
+      const message = (error instanceof Error ? error.message : 'Check this value.') + ' This entry is excluded from totals.'
+      setErrors(prev => [...prev.filter(e => e.field !== fieldId), { field: fieldId, message }])
+    }
+    if (fieldId === 'total_market_value') {
+      setInvestments([{ id: 'total', name: 'Total Passive Investments', shares: 1, pricePerShare: value, marketValue: value }])
+    } else {
+      onValueChange(fieldId, { target: { value: String(value) } } as React.ChangeEvent<HTMLInputElement>)
     }
   }, [onValueChange, validateNumericInput])
 
@@ -527,7 +482,7 @@ export function PassiveInvestmentsTab({
             id: inv.id,
             label: inv.name || 'Unnamed Investment',
             value: inv.marketValue,
-            zakatableValue: inv.marketValue * 0.3,
+            zakatableValue: passiveFundBase(inv.marketValue),
             percentage: totalMarketValue > 0 ? (inv.marketValue / totalMarketValue) * 100 : 0,
             isExempt: false,
             displayProperties: {
@@ -750,7 +705,7 @@ export function PassiveInvestmentsTab({
           <FAQ
             title="Passive Investments"
             description="Passive investments are held for the long term. Zakat on these assets is calculated differently than on active investments."
-            items={ASSET_FAQS.stocks.passive}
+            topic="passive"
             defaultOpen={false}
             className="relative z-10"
           />
@@ -791,7 +746,7 @@ export function PassiveInvestmentsTab({
                           <RadioGroupCard
                             value="cri"
                             title="Detailed CRI Method"
-                            description="Calculate using company balance sheets."
+                            description="Not available yet. Use Quick Estimate to include passive investments."
                             disabled
                           />
                         </div>
@@ -959,7 +914,7 @@ export function PassiveInvestmentsTab({
                   tooltip: "30% of market value is zakatable",
                   isExempt: false,
                   isZakatable: true,
-                  zakatable: inv.marketValue * 0.3
+                  zakatable: passiveFundBase(inv.marketValue)
                 })) : 
                 [{
                   label: "Company Financial Assets",

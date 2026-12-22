@@ -9,6 +9,9 @@ export interface MetalsValues {
   gold_occasional_purity: GoldPurity
   gold_investment: number
   gold_investment_purity: GoldPurity
+  silver_regular_purity?: number
+  silver_occasional_purity?: number
+  silver_investment_purity?: number
   silver_regular: number
   silver_occasional: number
   silver_investment: number
@@ -19,6 +22,7 @@ export interface MetalPrices {
   silver: number
   lastUpdated: Date
   isCache: boolean
+  fxFallback?: boolean
   source?: string
   currency: string
 }

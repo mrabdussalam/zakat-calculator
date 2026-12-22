@@ -1,9 +1,16 @@
+import Decimal from 'decimal.js'
+
+// Sum money in decimal so repeated additions and deductions do not shift a
+// payment across a half-cent. Fractional quotes are kept until final rounding.
+export function sumAmounts(values: number[]): number {
+  return values.reduce((sum, value) => value === 0 ? sum : sum.plus(value), new Decimal(0)).toNumber()
+}
+
 /**
  * Rounds a number to 2 decimal places for currency display
  */
 export function roundCurrency(value: number, precision = 2): number {
-  const multiplier = Math.pow(10, precision)
-  return Math.round(value * multiplier) / multiplier
+  return new Decimal(value).toDecimalPlaces(precision, Decimal.ROUND_HALF_CEIL).toNumber()
 }
 
 /**

@@ -1,34 +1,27 @@
 'use client'
 
-import * as React from 'react'
+import { useId, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { FAQIcon } from '@/components/ui/icons'
-import { FAQItem, FAQSection } from '@/config/faqs'
-import { motion, AnimatePresence } from 'framer-motion'
+import { helpTopics, type HelpTopic } from '@/config/faqs'
+import { Ask } from '@/components/assistant/Ask'
+import { useAssistant } from '@/components/assistant/client'
 import { Sources } from './sources'
-import { SOURCES, SourceKey } from '@/config/sources'
 
 interface FAQProps {
   title: string
   description: string
-  items?: FAQItem[] | FAQSection
+  topic: HelpTopic
   className?: string
   defaultOpen?: boolean
 }
 
-export function FAQ({ 
-  title, 
-  description, 
-  items = [], 
-  className,
-  defaultOpen = false
-}: FAQProps) {
-  const [isOpen, setIsOpen] = React.useState(defaultOpen)
-  
-  // Handle both array and section formats
-  const faqItems = Array.isArray(items) ? items : items.items || []
-  const sectionSources = !Array.isArray(items) && items.sources ? items.sources : undefined
-
+export function FAQ({ title, description, topic, className, defaultOpen = false }: FAQProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
+  const { enabled, language } = useAssistant()
+  const id = useId()
+  const faqItems = helpTopics[topic]
   return (
     <div>
       <div className="space-y-1">
@@ -36,6 +29,8 @@ export function FAQ({
           <h3 className="text-base font-semibold text-gray-900">{title}</h3>
           <button
             type="button"
+            aria-expanded={isOpen}
+            aria-controls={id}
             onClick={() => setIsOpen(!isOpen)}
             className={cn(
               "inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md",
@@ -45,7 +40,7 @@ export function FAQ({
             )}
           >
             <FAQIcon className="h-3.5 w-3.5 stroke-[1.5]" />
-            <span>Help</span>
+            <span>{language === 'ru' ? 'Помощь' : 'Help'}</span>
           </button>
         </div>
         <p className="text-sm text-gray-600">{description}</p>
@@ -53,7 +48,7 @@ export function FAQ({
 
       <AnimatePresence initial={false}>
         {isOpen && faqItems.length > 0 && (
-          <motion.div
+          <motion.div id={id}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -74,7 +69,7 @@ export function FAQ({
             <div className="my-4">
               <div className="space-y-4 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
                 {faqItems.map((item, index) => (
-                  <motion.div 
+                  <motion.div
                     key={index}
                     initial={{ opacity: 0, y: -5 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -90,20 +85,10 @@ export function FAQ({
                   >
                     <h4 className="text-sm font-medium text-gray-900">{item.question}</h4>
                     <p className="text-sm text-gray-600">{item.answer}</p>
-                    {item.sources && (
-                      <Sources 
-                        sources={item.sources.map((key: SourceKey) => SOURCES[key])}
-                        className="mt-2"
-                      />
-                    )}
+                    <Sources sources={item.sources} />
                   </motion.div>
                 ))}
-                {sectionSources && (
-                  <Sources 
-                    sources={sectionSources.map((key: SourceKey) => SOURCES[key])}
-                    className="mt-4"
-                  />
-                )}
+                {enabled && <Ask key={topic + language} topic={topic} language={language} />}
               </div>
             </div>
           </motion.div>
@@ -111,4 +96,4 @@ export function FAQ({
       </AnimatePresence>
     </div>
   )
-} 
+}

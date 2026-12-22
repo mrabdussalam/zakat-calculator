@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useZakatStore } from '@/store/zakatStore'
 import { evaluateExpression, formatCurrency as formatCurrencyBase } from '@/lib/utils'
-import type { StockValues } from '@/lib/assets/stocks'
+import { passiveFundBase, type StockValues } from '@/lib/assets/stocks'
 import type { PassiveInvestment } from '@/store/types'
 import { Tabs } from '@/components/ui/tabs'
 import { ActiveTradingTab } from './tabs/ActiveTradingTab'
@@ -131,7 +131,7 @@ export function StockCalculator({
               id: inv.id,
               label: inv.name || 'Unnamed Investment',
               value: inv.marketValue,
-              zakatableValue: inv.marketValue * 0.3,
+              zakatableValue: passiveFundBase(inv.marketValue),
               percentage: pi.marketValue > 0 ? (inv.marketValue / pi.marketValue) * 100 : 0,
               isExempt: false,
               displayProperties: {
@@ -165,81 +165,10 @@ export function StockCalculator({
 
   useCalculatorReset(isHydrated, handleStoreReset)
 
-  // Handle value changes for passive/dividend/fund tabs
+  // Detailed investment fields are passed as validated numbers by the passive tab.
   const handleValueChange = (fieldId: string, event: React.ChangeEvent<HTMLInputElement>) => {
-    const inputValue = event.target.value
-
-    // Only allow numbers, decimal points, and basic math operators
-    if (!/^[\d+\-*/.() ]*$/.test(inputValue) && inputValue !== '') {
-      return // Ignore invalid characters
-    }
-
-    // Always update the store with the raw input value to maintain what the user is typing
-    setStockValue(fieldId as keyof typeof stockValues, inputValue as any)
-
-    try {
-      // Allow empty input
-      if (!inputValue) {
-        // Update the store with zero
-        setStockValue(fieldId as keyof typeof stockValues, 0)
-
-        // Update parent with new totals
-        if (stockAsset) {
-          const updatedValues = {
-            ...stockValues,
-            [fieldId]: 0
-          }
-
-          const total = stockAsset.calculateTotal(updatedValues, stockPrices)
-          const zakatable = stockAsset.calculateZakatable(updatedValues, stockPrices, stockHawlMet)
-
-          onUpdateValues({
-            total_stock_value: total,
-            zakatable_stock_value: zakatable
-          })
-        }
-        return
-      }
-
-      // Only evaluate if the expression is complete (not ending with an operator or open parenthesis)
-      if (!/[+\-*/.()]$/.test(inputValue) && !/\(\s*$/.test(inputValue)) {
-        // Remove any commas from the input before evaluating
-        const cleanInput = inputValue.replace(/,/g, '')
-
-        try {
-          // Convert to numeric value (handles calculations)
-          const numericValue = evaluateExpression(cleanInput)
-
-          // Only update store if we have a valid number
-          if (!isNaN(numericValue) && isFinite(numericValue) && stockAsset) {
-            // Update the store with the numeric result
-            setStockValue(fieldId as keyof typeof stockValues, numericValue)
-
-            // Get updated totals using the asset type system
-            const updatedValues = {
-              ...stockValues,
-              [fieldId]: numericValue
-            }
-
-            const total = stockAsset.calculateTotal(updatedValues, stockPrices)
-            const zakatable = stockAsset.calculateZakatable(updatedValues, stockPrices, stockHawlMet)
-
-            // Update parent with new totals
-            onUpdateValues({
-              total_stock_value: total,
-              zakatable_stock_value: zakatable
-            })
-          }
-        } catch (evalError) {
-          console.warn('Error evaluating expression:', evalError)
-          // Keep the raw input in the store but don't update numeric calculations
-        }
-      }
-    } catch (error) {
-      // Invalid calculation - don't update store with the numeric value
-      // but keep the raw input value for user experience
-      console.warn('Invalid calculation:', error)
-    }
+    const value = Number(event.target.value)
+    if (Number.isFinite(value) && value >= 0) setStockValue(fieldId as keyof typeof stockValues, value)
   }
 
   // Handle passive investments calculations
@@ -456,7 +385,7 @@ export function StockCalculator({
           isLoading={isLoading}
           error={error}
           newTicker={newTicker}
-          setNewTicker={setNewTicker}
+          setNewTicker={symbol => { setError(null); setNewTicker(symbol) }}
           newShares={newShares}
           setNewShares={setNewShares}
           inputValues={stockValues}
@@ -490,7 +419,7 @@ export function StockCalculator({
         <DividendEarningsTab
           currency={currency}
           inputValues={stockValues}
-          onValueChange={handleValueChange}
+          onValueChange={amount => setStockValue('total_dividend_earnings', amount)}
         />
       )
     },

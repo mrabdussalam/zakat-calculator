@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { calculateZakat } from '@/lib/zakat'
 import { persist, createJSONStorage, PersistOptions } from 'zustand/middleware'
 import { ZakatState } from './types'
 import { createCashSlice } from './modules/cash'
@@ -15,6 +16,7 @@ import { DEFAULT_HAWL_STATUS } from './constants'
 // Initial state
 const initialState: Partial<ZakatState> = {
   currency: 'USD', // Default currency
+  needsBalanceReview: false,
   metalsValues: {
     gold_regular: 0,
     gold_regular_purity: '24K',
@@ -192,6 +194,21 @@ export const hydratePersistedData = (persistedState: any, initialState: any): an
     return initialState;
   }
 };
+
+// Older saves could disable an entire category. Keep its entries but never let
+// a hidden switch exclude those amounts. Explicit API settings are independent.
+export function restoreDashboardBalances(saved: unknown, current: ZakatState): ZakatState {
+  const state = { ...current, ...(saved as Partial<ZakatState>) }
+  const flags = [
+    'cashHawlMet', 'metalsHawlMet', 'stockHawlMet', 'retirementHawlMet',
+    'realEstateHawlMet', 'cryptoHawlMet', 'debtHawlMet'
+  ] as const
+  for (const key of flags) {
+    if (state[key] === false) state.needsBalanceReview = true
+    state[key] = true
+  }
+  return state
+}
 
 // Create the store
 export const useZakatStore = create<ZakatState>()(
@@ -521,52 +538,7 @@ export const useZakatStore = create<ZakatState>()(
           }
         },
 
-        // Get complete breakdown
-        getBreakdown: () => {
-          const state = get()
-          const debtBreakdown = state.getDebtBreakdown()
-          const totalReceivables = state.getTotalReceivables()
-          const totalLiabilities = state.getTotalLiabilities()
-
-          const totalValue =
-            state.getTotalCash() +
-            state.getMetalsTotal() +
-            state.getTotalStocks() +
-            state.getRetirementTotal() +
-            state.getRealEstateTotal() +
-            state.getTotalCrypto() +
-            totalReceivables -
-            totalLiabilities
-
-          const rawZakatableValue = Math.max(0,
-            state.getTotalZakatableCash() +
-            state.getMetalsZakatable() +
-            state.getTotalZakatableStocks() +
-            state.getRetirementZakatable() +
-            state.getRealEstateZakatable() +
-            state.getTotalZakatableCrypto() +
-            debtBreakdown.zakatable
-          )
-
-          // Safety cap: zakatable can never exceed total assets
-          const zakatableValue = Math.min(rawZakatableValue, Math.max(0, totalValue))
-
-          return {
-            cash: state.getCashBreakdown(),
-            metals: state.getMetalsBreakdown(),
-            stocks: state.getStocksBreakdown(),
-            retirement: state.getRetirementBreakdown(),
-            realEstate: state.getRealEstateBreakdown(),
-            crypto: state.getCryptoBreakdown(),
-            debt: debtBreakdown,
-            combined: {
-              totalValue,
-              zakatableValue,
-              zakatDue: zakatableValue * 0.025,
-              meetsNisab: state.getNisabStatus()
-            }
-          }
-        },
+        getBreakdown: () => calculateZakat(get()),
 
         // Manual persist function to force saving to localStorage
         forcePersist: () => {
@@ -606,13 +578,14 @@ export const useZakatStore = create<ZakatState>()(
                 allocations: state.allocations,
                 distributionMode: state.distributionMode,
                 // Exclude nisab data from manual persistence
-                currency: state.currency
+                currency: state.currency,
+                needsBalanceReview: state.needsBalanceReview
               };
 
               // Manually save to localStorage
               const storageValue = JSON.stringify({
                 state: partialState,
-                version: 0,
+                version: 1,
                 timestamp: Date.now()
               });
 
@@ -645,6 +618,7 @@ export const useZakatStore = create<ZakatState>()(
     {
       name: 'zakat-store',
       version: 1,
+      merge: restoreDashboardBalances,
       // Improved storage configuration for Next.js with SSR
       storage: typeof window !== 'undefined'
         ? createJSONStorage(() => ({

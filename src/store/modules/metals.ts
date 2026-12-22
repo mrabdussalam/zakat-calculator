@@ -1,9 +1,8 @@
 import { StateCreator } from 'zustand'
 import { MetalsValues, MetalPrices, MetalsPreferences, GoldPurity } from './metals.types'
 import { DEFAULT_HAWL_STATUS } from '../constants'
-import { computeMetalsResults, clearMetalsCalculationCache } from '../utils'
+import { metalBreakdown } from '@/lib/assets/precious-metals'
 import { ZakatState } from '../types'
-import { ZAKAT_RATE } from '@/lib/constants'
 import { WeightUnit } from '@/lib/utils/units'
 import debug from '@/lib/utils/debug'
 
@@ -99,9 +98,6 @@ export const createMetalsSlice: StateCreator<
         ...values
       }
     }));
-
-    // Clear calculation cache when values change
-    clearMetalsCalculationCache();
   },
 
   setMetalPrices: (prices: Partial<MetalPrices>) => {
@@ -129,9 +125,6 @@ export const createMetalsSlice: StateCreator<
 
     // Update the prices in the store
     set({ metalPrices: updatedPrices });
-
-    // Clear the calculation cache when prices change
-    clearMetalsCalculationCache();
 
     // IMPORTANT: Immediately update nisab data with the new metal prices
     // This ensures nisab threshold updates instantly with the metal prices
@@ -184,109 +177,10 @@ export const createMetalsSlice: StateCreator<
     })),
 
   // Getters
-  getMetalsTotal: () => {
-    const state = get();
-    const { metalsValues, metalPrices, metalsHawlMet } = state;
-
-    // Use the memoized computation function
-    const result = computeMetalsResults(metalsValues, metalPrices, metalsHawlMet);
-
-    // Only log at trace level to minimize console noise
-    debug.trace('Computed metals total', {
-      total: result.total,
-      zakatable: result.zakatable,
-      currency: metalPrices.currency
-    }, 'calculation');
-
-    return result.total;
-  },
-
-  getMetalsZakatable: () => {
-    const state = get();
-    const { metalsValues, metalPrices, metalsHawlMet } = state;
-
-    // Use the memoized computation function
-    const result = computeMetalsResults(metalsValues, metalPrices, metalsHawlMet);
-
-    return result.zakatable;
-  },
-
+  getMetalsTotal: () => get().getMetalsBreakdown().total,
+  getMetalsZakatable: () => get().getMetalsBreakdown().zakatable,
   getMetalsBreakdown: () => {
-    const state = get();
-    const { metalsValues, metalPrices, metalsHawlMet } = state;
-
-    // Use the memoized computation function
-    const result = computeMetalsResults(metalsValues, metalPrices, metalsHawlMet);
-
-    const items: Record<string, {
-      value: number;
-      weight: number;
-      purity?: GoldPurity;
-      isZakatable: boolean;
-      isExempt: boolean;
-      zakatable: number;
-      zakatDue: number
-    }> = {
-      gold_regular: {
-        value: result.breakdown.gold.regular.value,
-        weight: result.breakdown.gold.regular.weight,
-        purity: result.breakdown.gold.regular.purity,
-        isZakatable: result.breakdown.gold.regular.isZakatable,
-        isExempt: result.breakdown.gold.regular.isExempt,
-        zakatable: metalsHawlMet ? (result.breakdown.gold.regular.isZakatable ? result.breakdown.gold.regular.value : 0) : 0,
-        zakatDue: metalsHawlMet ? (result.breakdown.gold.regular.isZakatable ? result.breakdown.gold.regular.value * ZAKAT_RATE : 0) : 0
-      },
-      gold_occasional: {
-        value: result.breakdown.gold.occasional.value,
-        weight: result.breakdown.gold.occasional.weight,
-        purity: result.breakdown.gold.occasional.purity,
-        isZakatable: result.breakdown.gold.occasional.isZakatable,
-        isExempt: result.breakdown.gold.occasional.isExempt,
-        zakatable: metalsHawlMet ? result.breakdown.gold.occasional.value : 0,
-        zakatDue: metalsHawlMet ? result.breakdown.gold.occasional.value * ZAKAT_RATE : 0
-      },
-      gold_investment: {
-        value: result.breakdown.gold.investment.value,
-        weight: result.breakdown.gold.investment.weight,
-        purity: result.breakdown.gold.investment.purity,
-        isZakatable: result.breakdown.gold.investment.isZakatable,
-        isExempt: result.breakdown.gold.investment.isExempt,
-        zakatable: metalsHawlMet ? result.breakdown.gold.investment.value : 0,
-        zakatDue: metalsHawlMet ? result.breakdown.gold.investment.value * ZAKAT_RATE : 0
-      },
-      silver_regular: {
-        value: result.breakdown.silver.regular.value,
-        weight: result.breakdown.silver.regular.weight,
-        isZakatable: result.breakdown.silver.regular.isZakatable,
-        isExempt: result.breakdown.silver.regular.isExempt,
-        zakatable: metalsHawlMet ? (result.breakdown.silver.regular.isZakatable ? result.breakdown.silver.regular.value : 0) : 0,
-        zakatDue: metalsHawlMet ? (result.breakdown.silver.regular.isZakatable ? result.breakdown.silver.regular.value * ZAKAT_RATE : 0) : 0
-      },
-      silver_occasional: {
-        value: result.breakdown.silver.occasional.value,
-        weight: result.breakdown.silver.occasional.weight,
-        isZakatable: result.breakdown.silver.occasional.isZakatable,
-        isExempt: result.breakdown.silver.occasional.isExempt,
-        zakatable: metalsHawlMet ? result.breakdown.silver.occasional.value : 0,
-        zakatDue: metalsHawlMet ? result.breakdown.silver.occasional.value * ZAKAT_RATE : 0
-      },
-      silver_investment: {
-        value: result.breakdown.silver.investment.value,
-        weight: result.breakdown.silver.investment.weight,
-        isZakatable: result.breakdown.silver.investment.isZakatable,
-        isExempt: result.breakdown.silver.investment.isExempt,
-        zakatable: metalsHawlMet ? result.breakdown.silver.investment.value : 0,
-        zakatDue: metalsHawlMet ? result.breakdown.silver.investment.value * ZAKAT_RATE : 0
-      }
-    }
-
-    return {
-      total: result.total,
-      zakatable: result.zakatable,
-      zakatDue: result.zakatDue,
-      goldGrams: result.breakdown.gold.total.weight,
-      silverGrams: result.breakdown.silver.total.weight,
-      items
-    }
+    const { metalsValues, metalPrices, metalsHawlMet } = get()
+    return metalBreakdown(metalsValues, metalPrices, metalsHawlMet)
   }
-}) 
+})

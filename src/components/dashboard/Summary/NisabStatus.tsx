@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLocale, useTranslations } from 'next-intl';
 
 interface NisabStatusProps {
+  noQualifyingBalance: boolean
   nisabStatus: {
     meetsNisab: boolean;
     totalValue: number;
@@ -21,7 +22,7 @@ interface NisabStatusProps {
   currency: string;
 }
 
-export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
+export function NisabStatus({ nisabStatus, currency, noQualifyingBalance }: NisabStatusProps) {
   const t = useTranslations('summary');
   const locale = useLocale();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -106,7 +107,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full p-4 flex items-center justify-between group"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <motion.div
             className={cn(
               "h-2 w-2 rounded-full",
@@ -122,7 +123,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
             }}
           />
           <div className="font-medium text-gray-900">
-            {meetsNisab ? t('meetsNisab') : t('belowNisabStatus')}
+            {noQualifyingBalance ? t('noneEligible') : meetsNisab ? t('meetsNisab') : t('belowNisabStatus')}
           </div>
           {isFetchingNisab && (
             <div className="h-3 w-3 ml-1 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600"></div>
@@ -180,7 +181,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('goldNisab')}
                   </div>
-                  <div className="font-medium text-gray-700">
+                  <div className="font-medium text-gray-700 [overflow-wrap:anywhere]">
                     {formatCurrency(thresholds.gold, currency)}
                   </div>
                 </motion.div>
@@ -190,7 +191,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                   <div className="text-xs text-gray-500 mb-1 flex items-center">
                     {t('silverNisab')}
                   </div>
-                  <div className="font-medium text-gray-700">
+                  <div className="font-medium text-gray-700 [overflow-wrap:anywhere]">
                     {formatCurrency(thresholds.silver, currency)}
                   </div>
                 </motion.div>
@@ -209,7 +210,7 @@ export function NisabStatus({ nisabStatus, currency }: NisabStatusProps) {
                 )}
               >
                 <div className="flex items-center gap-1.5">
-                  {message}
+                  {noQualifyingBalance ? t('noQualifyingBalance') : message}
                 </div>
               </motion.div>
 

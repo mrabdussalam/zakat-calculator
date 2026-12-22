@@ -60,23 +60,7 @@ export function formatCurrency(amount: number, currency: string = 'USD'): string
   }
 }
 
-export function evaluateExpression(expression: string): number {
-  try {
-    // Remove all whitespace and validate characters
-    const sanitized = expression.replace(/\s/g, '').replace(/[^0-9+\-*/().]/g, '')
-    if (!sanitized) return 0
-    
-    // Evaluate the expression
-    const result = Function('"use strict";return (' + sanitized + ')')()
-    
-    // Check if result is valid
-    if (typeof result !== 'number' || !isFinite(result)) return 0
-    
-    return Math.max(0, result)
-  } catch (error) {
-    return 0
-  }
-}
+export { evaluateExpression } from './amount'
 
 export function formatNumberInput(value: string): string {
   // Remove any existing commas

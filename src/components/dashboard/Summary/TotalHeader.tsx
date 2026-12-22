@@ -32,7 +32,7 @@ function AnimatedNumber({ value, currency = 'USD' }: { value: number, currency?:
   return (
     <motion.span
       initial={false}
-      animate={{ 
+      animate={{
         scale: value === 0 ? 1 : [1, 1.005, 1]
       }}
       transition={{ duration: 0.15 }}
@@ -68,7 +68,7 @@ export function TotalHeader({ totalAssets, breakdown, nisabStatus, currency }: T
           <div className="text-xl sm:text-2xl font-medium">
             <motion.span
               initial={false}
-              animate={{ 
+              animate={{
                 scale: totalAssets === 0 ? 1 : [1, 1.005, 1]
               }}
               transition={{ duration: 0.15 }}
@@ -84,21 +84,21 @@ export function TotalHeader({ totalAssets, breakdown, nisabStatus, currency }: T
             <div className="text-xl sm:text-2xl font-medium">
               <motion.span
                 initial={false}
-                animate={{ 
+                animate={{
                   scale: breakdown.combined.zakatDue === 0 ? 1 : [1, 1.005, 1]
                 }}
                 transition={{ duration: 0.15 }}
                 className="text-green-600"
               >
-                {formatCurrency(breakdown.combined.zakatDue, currency)}
+                {nisabStatus.nisabValue > 0 ? formatCurrency(breakdown.combined.zakatDue, currency) : '—'}
               </motion.span>
             </div>
             <div className="text-xs sm:text-sm text-gray-500">
-              {!isZakatDue ? t('belowNisab') : t('eligibleAssets')}
+              {nisabStatus.nisabValue > 0 && (isZakatDue ? t('eligibleAssets') : t('belowNisab'))}
             </div>
           </div>
         </div>
       </div>
     </div>
   )
-} 
+}

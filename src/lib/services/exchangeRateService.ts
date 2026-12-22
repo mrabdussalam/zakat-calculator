@@ -1,169 +1,87 @@
-/**
- * Shared exchange rate fetching service
- * Used by both API routes to avoid server-to-server HTTP calls
- */
+import { FALLBACK_RATES } from '@/lib/constants/currency'
 
-import { FALLBACK_RATES, getFallbackRate } from '@/lib/constants/currency';
+type Rates = Record<string, number>
+interface Snapshot { rates: Rates; date: string; fallbackCurrencies: string[] }
+interface RateRow { quote: string; base: string; rate: number; date: string }
 
-interface ExchangeRateResponse {
-  base: string;
-  date: string;
-  rates: Record<string, number>;
+const valid = (n: number) => Number.isFinite(n) && n > 0
+let cache: { value: Snapshot; expires: number } | undefined
+let pending: Promise<Snapshot> | undefined
+
+async function request(url: string) {
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+  if (!res.ok) throw new Error('Exchange rate provider unavailable')
+  return res.json()
 }
 
-/**
- * Fetch exchange rates from external APIs with multiple fallbacks
- * @param base Base currency code (e.g., 'USD')
- * @param symbols Optional comma-separated list of target currencies
- * @returns Exchange rate data or fallback rates
- */
-export async function fetchExchangeRates(
-  base: string,
-  symbols?: string
-): Promise<ExchangeRateResponse> {
-  const baseUpper = base.toUpperCase();
-
-  // Try multiple APIs in sequence until one succeeds
+// A single USD table makes opposite conversions reciprocal. In particular, fetching
+// PKR as the base must not select a different provider than fetching it as a quote.
+async function load(): Promise<Snapshot> {
+  const rates: Rates = { USD: 1 }
+  let date = ''
   try {
-    // First try Frankfurter API
-    console.log(`[ExchangeRateService] Trying Frankfurter API with base=${baseUpper}`);
-    let url = `https://api.frankfurter.dev/v1/latest?base=${baseUpper}`;
-    if (symbols) {
-      url += `&symbols=${symbols}`;
+    const rows: RateRow[] = await request('https://api.frankfurter.dev/v2/rates?base=USD')
+    for (const row of rows) {
+      if (row.base !== 'USD' || !/^[A-Z]{3}$/.test(row.quote) || !valid(row.rate)) continue
+      rates[row.quote] = row.rate
+      if (row.date > date) date = row.date
     }
+  } catch { /* Fill missing values from the second provider below. */ }
 
-    const response = await fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-      },
-      signal: AbortSignal.timeout(10000), // 10 second timeout
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      console.log(`[ExchangeRateService] Successfully fetched rates from Frankfurter API`);
-      return data;
-    }
-
-    console.log(`[ExchangeRateService] Frankfurter API failed with status ${response.status}`);
-
-    // Try Open Exchange Rates API
-    console.log(`[ExchangeRateService] Trying Open Exchange Rates API with base=${baseUpper}`);
-    url = `https://open.er-api.com/v6/latest/${baseUpper}`;
-
-    const fallbackResponse = await fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (fallbackResponse.ok) {
-      const data = await fallbackResponse.json();
-      console.log(`[ExchangeRateService] Successfully fetched rates from Open Exchange Rates API`);
-      return data;
-    }
-
-    console.log(`[ExchangeRateService] Open Exchange Rates API failed with status ${fallbackResponse.status}`);
-
-    // Try ExchangeRate.host API
-    console.log(`[ExchangeRateService] Trying ExchangeRate.host API with base=${baseUpper}`);
-    url = `https://api.exchangerate.host/latest?base=${baseUpper}`;
-    if (symbols) {
-      url += `&symbols=${symbols}`;
-    }
-
-    const secondFallbackResponse = await fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (secondFallbackResponse.ok) {
-      const data = await secondFallbackResponse.json();
-      console.log(`[ExchangeRateService] Successfully fetched rates from ExchangeRate.host API`);
-      return data;
-    }
-
-    console.log(`[ExchangeRateService] ExchangeRate.host API failed with status ${secondFallbackResponse.status}`);
-  } catch (error) {
-    console.error(`[ExchangeRateService] Error fetching exchange rates:`, error);
+  if (Object.keys(FALLBACK_RATES).some(code => !rates[code])) {
+    try {
+      const second = await request('https://open.er-api.com/v6/latest/USD')
+      if (second.base_code === 'USD' && second.result === 'success') {
+        for (const [code, rate] of Object.entries(second.rates as Rates)) {
+          if (!rates[code] && /^[A-Z]{3}$/.test(code) && valid(rate)) rates[code] = rate
+        }
+        if (!date && second.time_last_update_unix) date = new Date(second.time_last_update_unix * 1000).toISOString().slice(0, 10)
+      }
+    } catch { /* Use the last known rates and identify them to callers. */ }
   }
-
-  // If all APIs fail, return fallback rates
-  console.log(`[ExchangeRateService] All APIs failed, returning fallback rates`);
-
-  // Convert rates to the requested base currency if not USD
-  if (baseUpper !== 'USD' && baseUpper in FALLBACK_RATES) {
-    const baseRate = FALLBACK_RATES[baseUpper];
-    const convertedRates: Record<string, number> = {};
-
-    // Convert all rates to the new base
-    Object.entries(FALLBACK_RATES).forEach(([currency, rate]) => {
-      convertedRates[currency] = rate / baseRate;
-    });
-
-    // Set the base currency rate to 1
-    convertedRates[baseUpper] = 1;
-
-    return {
-      base: baseUpper,
-      date: new Date().toISOString().split('T')[0],
-      rates: convertedRates
-    };
+  const fallbackCurrencies: string[] = []
+  const backup = { ...FALLBACK_RATES, ...cache?.value.rates }
+  for (const [code, rate] of Object.entries(backup)) {
+    if (!rates[code]) {
+      rates[code] = rate
+      fallbackCurrencies.push(code)
+    }
   }
+  return { rates, date: date || cache?.value.date || '2026-12-21', fallbackCurrencies }
+}
 
-  // If base is not in our fallback rates, return USD rates
+async function snapshot() {
+  if (cache && cache.expires > Date.now()) return cache.value
+  pending ??= load().then(value => {
+    cache = { value, expires: Date.now() + (value.fallbackCurrencies.length ? 60_000 : 300_000) }
+    return value
+  }).finally(() => { pending = undefined })
+  return pending
+}
+
+export async function fetchExchangeRates(base: string, symbols?: string) {
+  base = base.toUpperCase()
+  const table = await snapshot()
+  if (!valid(table.rates[base])) throw new Error('Unsupported base currency')
+  const codes = symbols ? symbols.toUpperCase().split(',') : Object.keys(table.rates)
+  const rates: Rates = {}
+  for (const code of codes) {
+    if (valid(table.rates[code])) rates[code] = table.rates[code] / table.rates[base]
+  }
+  return { ...table, base, rates }
+}
+
+export async function getFxQuote(from: string, to: string) {
+  const a = from.toUpperCase()
+  const b = to.toUpperCase()
+  if (a === b) return { rate: 1, fxFallback: false }
+  const { rates, fallbackCurrencies } = await snapshot()
   return {
-    base: 'USD',
-    date: new Date().toISOString().split('T')[0],
-    rates: FALLBACK_RATES
-  };
+    rate: valid(rates[a]) && valid(rates[b]) ? rates[b] / rates[a] : null,
+    fxFallback: fallbackCurrencies.includes(a) || fallbackCurrencies.includes(b)
+  }
 }
 
-/**
- * Get exchange rate between two currencies
- * @param from Source currency code
- * @param to Target currency code
- * @returns Exchange rate or null if not available
- */
-export async function getExchangeRate(from: string, to: string): Promise<number | null> {
-  const fromUpper = from.toUpperCase();
-  const toUpper = to.toUpperCase();
-
-  // If currencies are the same, no conversion needed
-  if (fromUpper === toUpper) {
-    return 1;
-  }
-
-  try {
-    const data = await fetchExchangeRates(fromUpper, toUpper);
-
-    if (data && data.rates && data.rates[toUpper] && (!data.base || data.base === fromUpper)) {
-      console.log(`[ExchangeRateService] Got exchange rate for ${fromUpper} to ${toUpper}: ${data.rates[toUpper]}`);
-      return data.rates[toUpper];
-    }
-
-    // If specific symbol not found, try using fallback calculation
-    const fallbackRate = getFallbackRate(fromUpper, toUpper);
-    if (fallbackRate !== null) {
-      console.log(`[ExchangeRateService] Using fallback rate for ${fromUpper} to ${toUpper}: ${fallbackRate}`);
-      return fallbackRate;
-    }
-
-    console.warn(`[ExchangeRateService] Could not get exchange rate for ${fromUpper} to ${toUpper}`);
-    return null;
-  } catch (error) {
-    console.error(`[ExchangeRateService] Error getting exchange rate from ${fromUpper} to ${toUpper}:`, error);
-
-    // Try fallback calculation on error
-    const fallbackRate = getFallbackRate(fromUpper, toUpper);
-    if (fallbackRate !== null) {
-      console.log(`[ExchangeRateService] Using fallback rate after error for ${fromUpper} to ${toUpper}: ${fallbackRate}`);
-      return fallbackRate;
-    }
-
-    return null;
-  }
+export async function getExchangeRate(from: string, to: string) {
+  return (await getFxQuote(from, to)).rate
 }

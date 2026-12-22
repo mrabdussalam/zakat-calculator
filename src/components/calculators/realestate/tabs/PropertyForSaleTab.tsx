@@ -3,7 +3,6 @@
 import { Input } from '@/components/ui/form/input'
 import { Label } from '@/components/ui/form/label'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { cn } from '@/lib/utils'
@@ -40,7 +39,7 @@ export function PropertyForSaleTab({
           <FAQ
             title="Property For Sale"
             description="Properties actively listed for sale are subject to Zakat on their full market value."
-            items={ASSET_FAQS.realestate.sale}
+            topic="sale"
             defaultOpen={false}
           />
         </div>
@@ -87,7 +86,7 @@ export function PropertyForSaleTab({
                 <p className="text-sm text-red-500">{errors.property_for_sale_value}</p>
               )}
               <p className="text-xs text-gray-500">
-                Zakat is due on the full market value of properties actively listed for sale if Hawl is met
+                Enter the market value of the portion you’re including for zakat this year.
               </p>
             </div>
           )}

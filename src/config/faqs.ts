@@ -1,4 +1,4 @@
-import { SourceKey } from './sources'
+import type { SourceKey } from './sources'
 
 export interface FAQItem {
   question: string
@@ -6,215 +6,79 @@ export interface FAQItem {
   sources?: SourceKey[]
 }
 
-export interface FAQSection {
-  items: FAQItem[]
-  sources?: SourceKey[]
+function question(question: string, answer: string, ...sources: SourceKey[]): FAQItem {
+  return { question, answer, sources }
 }
 
-export interface RealEstateFAQs {
-  primary: FAQSection
-  rental: FAQSection
-  sale: FAQSection
-  vacant: FAQSection
-}
+// The assistant has the same guidance as the visible Help sections. Sources
+// describe the topic and may follow a different method from the calculator.
+export const helpTopics = {
+  cash: [
+    question('Which cash balances should I include?', 'Include the portion of cash, checking, savings and digital wallets you count for this zakat year. If only part of a balance qualifies, enter that part once.', 'basics'),
+    question('How is foreign currency calculated?', 'Select the currency for each balance. The calculator converts it to your base currency before adding it to your other holdings.'),
+    question('Do I subtract nisab from my cash?', 'No. Nisab is the threshold for the combined qualifying balance. Once you reach it, the rate applies to the full qualifying balance.', 'nisab')
+  ],
+  metals: [
+    question('How are gold and silver valued?', 'Enter the weight and purity of each holding. The calculator prices the pure metal content and includes the qualifying value with your other assets.', 'metals'),
+    question('Is personal jewelry subject to zakat?', 'Scholars differ. This calculator excludes regularly worn jewelry and includes occasional and investment pieces. The Hanafi view generally includes personal gold and silver jewelry. Ask a qualified scholar which approach applies to you.'),
+    question('What about mixed metals and precious stones?', 'Enter the metal weight without stones. Select the fineness for each metal. For example, sterling silver is 92.5% silver.')
+  ],
+  active: [
+    question('How are actively traded stocks handled?', 'This calculator includes the full current market value of shares held for resale. Enter your share count and ticker.', 'shares')
+  ],
+  passive: [
+    question('How are passive investments estimated?', 'Quick Estimate counts 30% of the long-term investment value as qualifying wealth. This is an estimate, not the zakat rate. Other methods use different percentages or company accounts. The detailed CRI option is unavailable.', 'shares')
+  ],
+  dividend: [
+    question('How are dividends handled?', 'Enter qualifying dividend income once. Leave out dividends you have already included in cash or another balance. The calculator combines them with your other qualifying assets.')
+  ],
+  funds: [
+    question('How are investment funds calculated?', 'This calculator includes 30% of passive funds as an estimate and the full market value of actively traded funds. The appropriate treatment depends on how the investment is held.', 'shares')
+  ],
+  crypto: [
+    question('How is cryptocurrency valued?', 'Enter the quantity you are including for this year. Its market value counts toward nisab. Treatment of tokens can depend on their purpose and what they represent.', 'crypto'),
+    question('Which coins are supported?', 'Enter a ticker such as BTC or ETH. Check the asset name because several tokens can share a symbol.'),
+    question('How do I update prices?', 'Use Refresh prices above the holdings. Review any previous or backup prices flagged in the summary.')
+  ],
+  retirement: [
+    question('When are retirement funds included?', 'The calculator uses the estimated amount you can withdraw after taxes and penalties. Treatment of restricted accounts varies. The Fiqh Council describes an annual approach.', 'retirement'),
+    question('How do I enter taxes and penalties?', 'Enter your estimated percentages separately. Use zero for any deduction that does not apply. For restricted funds, choose Annual Payment to include the net withdrawal or Defer Payment to exclude it.'),
+    question('What if I cannot pay from other funds?', 'A withdrawal can carry tax or penalty consequences. Discuss your circumstances with a qualified scholar and an appropriate financial professional.', 'retirement')
+  ],
+  primary: [
+    question('Is my primary home included?', 'A home you live in is exempt here. Its value is recorded for your reference and does not count toward nisab.', 'property'),
+    question('What if I have multiple homes?', 'Consider how each property is used. A rental and a property held for resale receive different treatment.', 'rental', 'property')
+  ],
+  rental: [
+    question('How are rentals calculated?', 'The calculator counts net rental income, excluding the rental property itself. Avoid counting income already included in a cash balance.', 'property', 'rental'),
+    question('What expenses can I deduct?', 'Enter qualifying expenses directly related to the rental, such as maintenance and management fees. Avoid deducting the same payment again as a liability.', 'rental')
+  ],
+  sale: [
+    question('When is a property for sale included?', 'The calculator includes the market value when you mark the property as actively for sale. Intention and circumstances can affect the ruling.', 'property'),
+    question('How do I estimate the property value?', 'Use a recent appraisal or comparable sales to estimate the current market value of your share.'),
+    question('What if I am not actively selling?', 'The sale field is excluded here until marked active. If you bought the property for resale, ask a scholar how to treat it before listing.', 'property')
+  ],
+  vacant: [
+    question('How is vacant land treated?', 'This calculator includes sale proceeds once marked sold. Land held for trading may require different treatment before sale. Ask a qualified scholar about your intention and use.', 'property'),
+    question('How do I determine the value?', 'Use an appraisal or comparable land prices for record keeping and the actual sale price for sold land.')
+  ],
+  receivables: [
+    question('Which debts owed to me count?', 'Enter money you reasonably expect to collect. If repayment is doubtful, seek advice on when to include it.', 'receivables', 'debts'),
+    question('What if a loan is repaid?', 'Move the repaid portion into cash if you still hold it. Remove the same amount from receivables so it is counted once.', 'receivables')
+  ],
+  liabilities: [
+    question('How are long-term debts handled?', 'The annual field is for eligible principal payments due within the next lunar year. Exclude interest and later payments. Scholars differ on which deductions apply.', 'debts'),
+    question('Are all liabilities deductible?', 'Only enter obligations you consider deductible. The calculator subtracts short-term debt and the annual portion of long-term debt once. Some guidance limits deductions to payments you may struggle to afford.', 'debts'),
+    question('Can I deduct my student loan?', 'If repayments have started, consider only qualifying principal installments due in the coming lunar year. Check your circumstances with a scholar.', 'loans', 'debts'),
+    question('Can I deduct my mortgage?', 'Enter only eligible principal due within the coming lunar year. Leave out interest and the remaining long-term balance.', 'debts'),
+    question('Are business loans deductible?', 'Treatment depends on the purpose and repayment terms. Enter only eligible principal due in the relevant period.', 'loans'),
+    question('What about monthly bills?', 'Include eligible outstanding bills or rent already due. Leave out future expenses that have not been incurred.', 'debts')
+  ]
+} satisfies Record<string, FAQItem[]>
 
-export interface StockFAQs {
-  active: FAQSection
-  passive: FAQSection
-  dividend: FAQSection
-  funds: FAQSection
-  sources?: SourceKey[]
-}
+export type HelpTopic = keyof typeof helpTopics
 
-export interface AssetFAQs {
-  realestate: RealEstateFAQs
-  metals: FAQSection
-  stocks: StockFAQs
-  retirement: FAQSection
-  cash: FAQSection
-  debt: FAQSection
-}
-
-export const ASSET_FAQS: AssetFAQs = {
-  realestate: {
-    primary: {
-      items: [
-        {
-          question: "Do I need to pay Zakat on my primary residence?",
-          answer: "No, your primary residence is NOT subject to Zakat. Do not include its value in your Zakat calculation."
-        },
-        {
-          question: "What if I have multiple homes?",
-          answer: "Only your primary residence is exempt. Additional properties may be subject to Zakat depending on their use (rental, investment, etc)."
-        }
-      ],
-      sources: ['AMAZON', 'IFG', 'NZF']
-    },
-    rental: {
-      items: [
-        {
-          question: "How is Zakat calculated on rental properties?",
-          answer: "Zakat is NOT due on the property itself, but on any rental income earned from it. You can deduct expenses directly related to rental income (e.g., maintenance, property tax, mortgage payments on rental property, management fees)."
-        },
-        {
-          question: "What expenses can I deduct?",
-          answer: "You can deduct expenses directly related to rental income including maintenance, property tax, mortgage payments on rental property, and management fees."
-        }
-      ],
-      sources: ['AMAZON', 'IFG', 'NZF']
-    },
-    sale: {
-      items: [
-        {
-          question: "When is Zakat due on property for sale?",
-          answer: "Zakat is due on the full market value of properties that are actively listed for sale, provided the Hawl requirement is met."
-        },
-        {
-          question: "How do I determine the property value?",
-          answer: "Use the current market value or listed sale price of the property. This can be based on recent appraisals or comparable sales in the area."
-        },
-        {
-          question: "What if I'm not actively selling yet?",
-          answer: "If the property is not actively listed for sale, it is not subject to Zakat unless it was purchased with the intention of resale."
-        }
-      ],
-      sources: ['AMAZON', 'IFG', 'NZF']
-    },
-    vacant: {
-      items: [
-        {
-          question: "When is Zakat due on property?",
-          answer: "If the property was purchased for investment or resale, Zakat applies to its full market value, as it is treated like a business asset."
-        },
-        {
-          question: "How do I determine the property value?",
-          answer: "Check online property valuation websites (Zillow, Redfin) or use an appraisal to estimate current market value."
-        }
-      ],
-      sources: ['AMAZON', 'IFG', 'NZF']
-    }
-  },
-  metals: {
-    items: [
-      {
-        question: "How is Zakat calculated on gold and silver?",
-        answer: "Zakat is calculated at 2.5% of the current market value if you own more than the nisab threshold."
-      },
-      {
-        question: "Is personal jewelry subject to Zakat?",
-        answer: "Scholars differ on whether zakat is due on jewelry intended for personal use. The Hanafi school requires zakat on all gold and silver jewelry, while other schools may exempt personal use items. It's advisable to consult with a knowledgeable scholar to determine the ruling applicable to your situation."
-      },
-      {
-        question: "What about mixed metals and precious stones?",
-        answer: "For jewelry containing multiple metals, zakat is due only on the gold or silver content. Diamonds, pearls, and other gemstones are not subject to zakat unless they are held for trade."
-      }
-    ],
-    sources: ['AMAZON', 'BARAKAH_CAPITAL', 'JOE_BRADFORD']
-  },
-  stocks: {
-    active: {
-      items: [
-        {
-          question: "How is Zakat calculated on actively traded stocks?",
-          answer: "For actively traded stocks, Zakat is due on the full market value at 2.5%. This applies to stocks you buy and sell frequently for profit."
-        }
-      ],
-      sources: ['IFG', 'LAUNCHGOOD', 'AMAZON']
-    },
-    passive: {
-      items: [
-        {
-          question: "How is Zakat calculated on passive investments?",
-          answer: "For passive investments, you can use either the Quick Method (30% of market value) or the Detailed CRI Method based on company financials. Most scholars recommend using 30% of the market value for long-term investments."
-        }
-      ],
-      sources: ['IFG', 'LAUNCHGOOD', 'AMAZON']
-    },
-    dividend: {
-      items: [
-        {
-          question: "How are dividends handled for Zakat?",
-          answer: "Dividends received are fully subject to Zakat at 2.5% if they meet the nisab threshold. Include all dividend income received during the year."
-        }
-      ],
-      sources: ['IFG', 'LAUNCHGOOD', 'AMAZON']
-    },
-    funds: {
-      items: [
-        {
-          question: "How are investment funds calculated?",
-          answer: "For mutual funds and ETFs, use either 30% of market value for passive funds or full value for actively traded funds. The calculation method depends on your investment strategy and holding period."
-        }
-      ],
-      sources: ['IFG', 'LAUNCHGOOD', 'AMAZON']
-    },
-    sources: ['IFG', 'LAUNCHGOOD', 'AMAZON']
-  },
-  retirement: {
-    items: [
-      {
-        question: "When is Zakat due on retirement accounts?",
-        answer: "Zakat is due annually on the withdrawable amount (balance minus taxes and penalties). This applies to both IRAs and 401(k)s once the funds are vested."
-      },
-      {
-        question: "How do I calculate Zakat on retirement funds?",
-        answer: "For accessible funds (e.g., over 59½): Pay 2.5% on full balance.\nFor restricted funds: Either pay 2.5% on net amount after penalties/taxes, or defer payment until accessible."
-      },
-      {
-        question: "What if I can't pay Zakat from other sources?",
-        answer: "If paying Zakat would require withdrawing from retirement (triggering penalties): 1) Pay what you can, 2) Record remaining as debt, 3) Pay when funds become accessible."
-      }
-    ],
-    sources: ['FIQH_COUNCIL', 'AMAZON']
-  },
-  cash: {
-    items: [
-      {
-        question: "What cash assets are subject to Zakat?",
-        answer: "All cash holdings including physical cash, bank accounts, digital wallets, and foreign currency are subject to Zakat if they meet the Nisab threshold."
-      },
-      {
-        question: "How is foreign currency calculated?",
-        answer: "Foreign currency is converted to your local currency at current exchange rates. The total value in your local currency is what's used for Zakat calculation."
-      }
-    ],
-    sources: ['AMAZON']
-  },
-  debt: {
-    items: [
-      {
-        question: "What debts are zakatable?",
-        answer: "Money owed to you (receivables) is generally zakatable if it is 'good debt' that you expect to be repaid. Money you owe to others (liabilities) can be deducted from your zakatable assets."
-      },
-      {
-        question: "How are long-term debts handled?",
-        answer: "For long-term debts like mortgages or student loans, you may deduct up to 12 months' worth of installments due within the forthcoming lunar year."
-      },
-      {
-        question: "Are all liabilities deductible?",
-        answer: "Only debts that were incurred before the start of the \u1E25awl and are due within the next 12 lunar months can be fully deducted. Future expenses and long-term debts beyond the next 12 months are not fully deductible. For example, you cannot include next month's rent and utilities in your deductibles."
-      },
-      {
-        question: "How do I handle money owed to me?",
-        answer: "Money owed to you that you expect to be repaid is considered 'good debt' and is zakatable at 2.5% if you've owned it for a full lunar year."
-      },
-      {
-        question: "Can I deduct my student loan from my zakat calculation?",
-        answer: "If you're currently repaying your student loan, you may deduct up to 12 months' worth of repayments from your zakatable assets. If you're not yet repaying the loan, it shouldn't be deducted."
-      },
-      {
-        question: "Do I pay zakat on my mortgage?",
-        answer: "You can deduct up to 12 months' worth of principal repayments due within the forthcoming lunar year from your zakatable assets. Interest payments are not deductible."
-      },
-      {
-        question: "Are business loans deductible in zakat calculation?",
-        answer: "Yes, business loans can be deducted. You may deduct up to 12 months' worth of principal repayments due within the forthcoming lunar year."
-      },
-      {
-        question: "Should I deduct my monthly bills when calculating zakat?",
-        answer: "Yes, immediate liabilities such as this month's bills, rent, and utilities can be deducted from your zakatable assets. Future expenses not yet incurred are not deductible."
-      }
-    ],
-    sources: ['AMAZON', 'NZF_CANADA', 'UM_RELIEF', 'NZF_UK', 'ISLAMIC_RELIEF']
-  }
-} 
+export const commonGuidance = [
+  question('How does this calculator check nisab?', 'It uses the lower current value of 85 grams of gold and 612.36 grams of silver. It compares the combined qualifying balance after deductions with that threshold at display precision. Below it, nothing is due. At or above it, 2.5% applies to the whole qualifying amount.', 'nisab'),
+  question('How do I handle a mixed balance?', 'Enter just the portion that qualifies for your zakat year. The app does not decide how long you have held each amount. Ask a qualified scholar if unsure how the lunar year applies.', 'basics')
+]

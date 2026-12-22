@@ -8,11 +8,12 @@ import { CryptoSlice, CryptoValues, CryptoHolding } from './crypto.types'
 import { getFallbackRate } from '@/lib/constants/currency'
 
 function holding(symbol: string, quantity: number, quote: Awaited<ReturnType<typeof getCryptoQuote>>): CryptoHolding {
-  const marketValue = roundCurrency(quantity * quote.price)
+  const marketValue = quantity * quote.price
+  if (!Number.isFinite(marketValue) || marketValue > Number.MAX_SAFE_INTEGER) throw new CryptoAPIError('This holding is too large.')
   return {
     symbol, name: quote.name, coinId: quote.coinId, quantity, currentPrice: quote.price, marketValue,
     zakatDue: roundCurrency(marketValue * ZAKAT_RATE), currency: quote.currency,
-    isFallback: quote.isFallback, source: quote.source, lastUpdated: quote.lastUpdated
+    fxFallback: quote.fxFallback, isFallback: quote.isFallback, source: quote.source, lastUpdated: quote.lastUpdated
   }
 }
 
@@ -51,8 +52,8 @@ export const createCryptoSlice: StateCreator<
       if (startCurrency !== get().currency) throw new CryptoAPIError('Currency changed. Please try again.')
       set(state => {
         const coins = state.cryptoValues.coins
-        const existing = coins.filter(c => c.symbol === symbol).reduce((sum, c) => sum + c.quantity, 0)
-        const next = [...coins.filter(c => c.symbol !== symbol), holding(symbol, existing + quantity, quote)]
+        // Each addition is a separate lot, even when the symbol and quantity match.
+        const next = [...coins, holding(symbol, quantity, quote)]
         return { cryptoValues: portfolio(next, state.cryptoHawlMet), isLoading: false }
       })
     } catch (error) {
@@ -61,26 +62,12 @@ export const createCryptoSlice: StateCreator<
     }
   },
 
-  removeCoin: (symbol: string) => {
-    // Set loading state to true
-    set({ isLoading: true })
-
-    set((state: ZakatState) => {
-      const newCoins = state.cryptoValues.coins.filter(
-        (coin: CryptoHolding) => coin.symbol !== symbol.toUpperCase()
-      )
-
-      const total = roundCurrency(newCoins.reduce((sum: number, coin: CryptoHolding) => sum + coin.marketValue, 0))
-
-      return {
-        cryptoValues: {
-          ...state.cryptoValues,
-          coins: newCoins,
-          total_value: total,
-          zakatable_value: state.cryptoHawlMet ? total : 0
-        },
-        isLoading: false // Set loading state to false after operation
-      }
+  removeCoin: (symbol, index) => {
+    set(state => {
+      const coins = state.cryptoValues.coins
+      const target = index ?? coins.findIndex(coin => coin.symbol === symbol.toUpperCase())
+      if (coins[target]?.symbol !== symbol.toUpperCase()) return state
+      return { cryptoValues: portfolio(coins.filter((_, i) => i !== target), state.cryptoHawlMet) }
     })
   },
 
@@ -99,7 +86,7 @@ export const createCryptoSlice: StateCreator<
     }))
   },
 
-  updatePrices: async (currency = get().currency) => {
+  updatePrices: async (currency = get().currency, refresh = false) => {
     const startCurrency = get().currency
     const symbols = new Set(get().cryptoValues.coins.map(coin => coin.symbol))
     if (!symbols.size) return
@@ -108,7 +95,7 @@ export const createCryptoSlice: StateCreator<
       const quotes = new Map<string, Awaited<ReturnType<typeof getCryptoQuote>>>()
       for (const symbol of symbols) {
         try {
-          quotes.set(symbol, await getCryptoQuote(symbol, currency))
+          quotes.set(symbol, await getCryptoQuote(symbol, currency, refresh))
         } catch {
           // Keep the last known price for this symbol and refresh the remaining coins.
         }
@@ -194,6 +181,7 @@ export const createCryptoSlice: StateCreator<
 
       return {
         ...coin,
+        fxFallback: true,
         currentPrice: convertedPrice,
         marketValue: roundCurrency(convertedMarketValue),
         zakatDue: roundCurrency(convertedZakatDue),
@@ -243,49 +231,5 @@ export const createCryptoSlice: StateCreator<
     return cryptoHawlMet ? cryptoValues.total_value : 0
   },
 
-  getCryptoBreakdown: () => {
-    const state = get()
-    const total = roundCurrency(state.getTotalCrypto())
-    const zakatable = roundCurrency(state.getTotalZakatableCrypto())
-
-    // Ensure coins array exists
-    const coins = state.cryptoValues?.coins || []
-
-    // Get the current currency from the state or default to USD
-    const currentCurrency = state.currency || 'USD'
-    console.log(`Getting crypto breakdown with currency: ${currentCurrency}`)
-
-    return {
-      total,
-      zakatable,
-      zakatDue: roundCurrency(zakatable * ZAKAT_RATE),
-      items: coins.reduce((acc: Record<string, {
-        value: number;
-        isZakatable: boolean;
-        zakatable: number;
-        zakatDue: number;
-        label: string;
-        tooltip: string;
-        percentage: number;
-        isExempt: boolean;
-      }>, coin: CryptoHolding) => ({
-        ...acc,
-        [coin.symbol.toLowerCase()]: {
-          value: roundCurrency(coin.marketValue),
-          isZakatable: state.cryptoHawlMet,
-          zakatable: state.cryptoHawlMet ? roundCurrency(coin.marketValue) : 0,
-          zakatDue: state.cryptoHawlMet ? roundCurrency(coin.marketValue * ZAKAT_RATE) : 0,
-          label: `${coin.symbol} (${coin.quantity} coins)`,
-          tooltip: `${coin.quantity} ${coin.symbol} at ${new Intl.NumberFormat(undefined, {
-            style: 'currency',
-            currency: coin.currency || currentCurrency,
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 10
-          }).format(coin.currentPrice)} each`,
-          percentage: total > 0 ? roundCurrency((coin.marketValue / total) * 100) : 0,
-          isExempt: false
-        }
-      }), {})
-    }
-  }
-}) 
+  getCryptoBreakdown: () => get().getBreakdown().crypto
+})

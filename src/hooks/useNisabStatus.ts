@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
+import { roundCurrency } from '@/lib/utils/currency'
 import { formatCurrency } from '@/lib/utils'
 import type { NisabSlice } from '@/store/modules/nisab'
 
@@ -26,7 +27,7 @@ export function useNisabStatus(status: ReturnType<NisabSlice['getNisabStatus']>,
   const message = meetsNisab
     ? t('thresholdReached', { threshold })
     : totalValue > 0
-      ? t('thresholdGap', { amount: formatCurrency(nisabValue - totalValue, currency) })
+      ? t('thresholdGap', { amount: formatCurrency(roundCurrency(nisabValue) - roundCurrency(totalValue), currency) })
       : t('thresholdMinimum', { threshold })
 
   return {

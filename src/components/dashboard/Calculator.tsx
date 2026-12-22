@@ -11,7 +11,7 @@ import { memo, useCallback, useEffect, useState } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
 import { formatCurrency, cn } from '@/lib/utils'
 import { InfoIcon } from 'lucide-react'
-import { motion, AnimatePresence, useSpring, useMotionValue, useTransform, animate } from 'framer-motion'
+import { motion, AnimatePresence, useIsPresent, useMotionValue, useTransform, animate } from 'framer-motion'
 import {
   TooltipProvider,
   Tooltip,
@@ -185,7 +185,7 @@ const MemoizedCalculatorSummary = memo(({ currency = 'USD' }: { currency?: strin
                       <p className="text-sm">
                         Only assets that:<br />
                         • Meet nisab threshold<br />
-                        • Held for one lunar year<br />
+                        • Included by you for this zakat year<br />
                         • Not for regular personal use
                       </p>
                     </TooltipContent>
@@ -249,19 +249,6 @@ export function Calculator({
     }
   }, [selectedAsset, currency, onUpdateValues])
 
-  const handleHawlUpdate = useCallback((hawlMet: boolean) => {
-    onHawlUpdate(hawlMet)
-
-    // Track hawl status update
-    if (selectedAsset) {
-      trackEvent({
-        ...AnalyticsEvents.HAWL_UPDATE,
-        assetType: selectedAsset,
-        label: hawlMet ? 'met' : 'not_met'
-      })
-    }
-  }, [selectedAsset, onHawlUpdate])
-
   const handleAssetSelect = useCallback((asset: string) => {
     onAssetSelect(asset)
 
@@ -281,8 +268,6 @@ export function Calculator({
       })
     }
   }, [selectedAsset])
-
-  const { getBreakdown } = useZakatStore()
 
   useEffect(() => {
     console.log('Calculator received props:', {
@@ -310,7 +295,7 @@ export function Calculator({
   const commonProps = {
     currency,
     onUpdateValues: handleUpdateValues,
-    onHawlUpdate: handleHawlUpdate,
+    onHawlUpdate,
     onCalculatorChange: handleAssetSelect,
     onOpenSummary,
     initialValues,
@@ -344,16 +329,25 @@ export function Calculator({
 
   return (
     <AnimatePresence mode="wait">
-      <motion.div
-        key={selectedAsset}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        variants={slideAnimation}
-        className="w-full max-w-full overflow-hidden"
-      >
-        {renderCalculator()}
-      </motion.div>
+      <CalculatorPanel key={selectedAsset}>{renderCalculator()}</CalculatorPanel>
     </AnimatePresence>
   )
-} 
+}
+
+// Keep the original enter and exit motion. An outgoing panel must stop accepting
+// input as soon as the heading switches to another calculator.
+function CalculatorPanel({ children }: { children: React.ReactNode }) {
+  const present = useIsPresent()
+  return (
+    <motion.div
+      inert={!present}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      variants={slideAnimation}
+      className="w-full max-w-full overflow-hidden"
+    >
+      {children}
+    </motion.div>
+  )
+}

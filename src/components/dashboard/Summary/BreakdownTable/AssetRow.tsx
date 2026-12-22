@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { DUE_COLUMN, VALUE_COLUMN } from "../constants"
+import { formatCurrency } from "@/lib/utils"
 import { ChevronDown, ChevronRight, Info } from "lucide-react"
 import { AssetBreakdown } from "../types"
 import { AssetDetails } from "./AssetDetails"
@@ -12,7 +13,6 @@ export interface AssetRowProps {
   title: string
   total: number
   breakdown: AssetBreakdown
-  hawlMet: boolean
   currency: string
   assetType: keyof typeof ASSET_COLORS
   totalAssets: number
@@ -25,7 +25,6 @@ export function AssetRow({
   title,
   total,
   breakdown,
-  hawlMet,
   currency,
   assetType,
   totalAssets,
@@ -47,7 +46,7 @@ export function AssetRow({
     percentage = ((total / totalAssets) * 100).toFixed(1);
   }
   const isNegativeTotal = total < 0;
-  const displayPercentage = isNegativeTotal ? `-${percentage}` : percentage;
+  const displayPercentage = isNegativeTotal ? null : percentage;
 
   const color = ASSET_COLORS[assetType as keyof typeof ASSET_COLORS]
 
@@ -67,26 +66,8 @@ export function AssetRow({
     }
   }
 
-  // Calculate zakatable amount and zakat due based on hawl status
-  const zakatableAmount = hawlMet ? breakdown.zakatable : 0
-  const zakatDue = hawlMet ? breakdown.zakatDue : 0
-
-  // Debt row special handling
+  const { zakatable: displayZakatableAmount, zakatDue } = breakdown
   const isDebtRow = assetType === 'debt'
-
-  let displayZakatableAmount = zakatableAmount;
-  if (isDebtRow && breakdown.items && Object.keys(breakdown.items).length > 0) {
-    const receivablesItem = Object.entries(breakdown.items).find(([key, item]) =>
-      key === 'receivables' || item.label === 'Money Owed to You'
-    );
-    if (receivablesItem && receivablesItem[1]) {
-      if (hawlMet && !isNegativeTotal) {
-        displayZakatableAmount = total;
-      } else {
-        displayZakatableAmount = 0;
-      }
-    }
-  }
 
   return (
     <div>
@@ -140,22 +121,19 @@ export function AssetRow({
                 </TooltipProvider>
               )}
               <span className="text-xs text-gray-500 flex-shrink-0">
-                {displayPercentage}%
+                {displayPercentage && displayPercentage + '%'}
               </span>
-              {!hawlMet && (
-                <span className="hidden sm:inline-block text-xs text-amber-600 flex-shrink-0">({t('hawlNotMet')})</span>
-              )}
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-4 text-xs flex-shrink-0">
-            <span className="w-[100px] sm:w-[140px] text-right text-gray-900">
-              {isNegativeTotal ? "-" : ""}{Math.abs(total).toLocaleString(undefined, { style: 'currency', currency })}
+            <span className={`${VALUE_COLUMN} text-gray-900`}>
+              {formatCurrency(total, currency)}
             </span>
-            <span className="hidden sm:block w-[140px] text-right text-gray-900">
-              {displayZakatableAmount.toLocaleString(undefined, { style: 'currency', currency })}
+            <span className={`hidden sm:block ${VALUE_COLUMN} text-gray-900`}>
+              {formatCurrency(displayZakatableAmount, currency)}
             </span>
-            <span className="w-[80px] sm:w-[100px] text-right text-gray-900">
-              {zakatDue.toLocaleString(undefined, { style: 'currency', currency })}
+            <span className={`${DUE_COLUMN} text-gray-900`}>
+              {formatCurrency(zakatDue, currency)}
             </span>
           </div>
         </div>
@@ -176,8 +154,6 @@ export function AssetRow({
             <AssetDetails
               items={breakdown.items}
               currency={currency}
-              hawlMet={hawlMet}
-              isDebtRow={isDebtRow}
             />
           </motion.div>
         )}

@@ -1,8 +1,9 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useCallback, useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import {
   Tooltip,
@@ -11,9 +12,8 @@ import {
   TooltipProvider
 } from "@/components/ui/tooltip"
 import { useZakatStore } from '@/store/zakatStore'
-import { evaluateExpression, formatCurrency as formatCurrencyBase } from '@/lib/utils'
+import { formatCurrency as formatCurrencyBase } from '@/lib/utils'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { useCurrencyStore } from '@/lib/services/currency'
 import { DeleteIcon } from '@/components/ui/icons/icon-delete'
 import { PlusIcon } from 'lucide-react'
@@ -21,7 +21,6 @@ import { CurrencySelector } from '@/components/CurrencySelector'
 import { ForeignCurrencyEntry } from '@/store/types'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import { useForeignCurrency } from '@/hooks/useForeignCurrency'
-import { CashValues as StoreCashValues } from '@/store/types'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
 import {
@@ -31,8 +30,6 @@ import {
   CashCategory,
   CashExpense,
   CashKey,
-  InputValues,
-  RawInputValues,
   EventHandlerProps,
   FormatHelpers
 } from './types'
@@ -174,7 +171,6 @@ const createFormatHelpers = (currency: string): FormatHelpers => {
 const createEventHandlers = (props: EventHandlerProps) => {
   const {
     onUpdateValues,
-    setInputValues,
     cashHawlMet,
     cashValues,
     storeState,
@@ -245,54 +241,6 @@ const createEventHandlers = (props: EventHandlerProps) => {
   };
 };
 
-// Extract input validation logic to a separate function
-const validateAndProcessInput = (
-  inputValue: string,
-  categoryId: string,
-  setCashValue: (key: keyof StoreCashValues, value: number) => void,
-  setInputValues: React.Dispatch<React.SetStateAction<InputValues>>,
-  setRawInputValues: React.Dispatch<React.SetStateAction<RawInputValues>>
-) => {
-  // Always update raw input value to show what user is typing
-  setRawInputValues((prev: RawInputValues) => ({
-    ...prev,
-    [categoryId]: inputValue
-  }));
-
-  try {
-    // Allow empty input
-    if (!inputValue) {
-      setCashValue(categoryId as keyof StoreCashValues, 0);
-      setInputValues((prev: InputValues) => ({
-        ...prev,
-        [categoryId]: ''
-      }));
-      return;
-    }
-
-    // Only evaluate if the expression is complete (not ending with an operator)
-    if (!/[+\-*/.]$/.test(inputValue)) {
-      // Remove any commas from the input before evaluating
-      const cleanInput = inputValue.replace(/,/g, '');
-
-      // Convert to numeric value (handles calculations)
-      const numericValue = evaluateExpression(cleanInput);
-
-      // Only update store if we have a valid number
-      if (!isNaN(numericValue)) {
-        setCashValue(categoryId as keyof StoreCashValues, numericValue);
-        setInputValues((prev: InputValues) => ({
-          ...prev,
-          [categoryId]: numericValue.toString()
-        }));
-      }
-    }
-  } catch (error) {
-    // Invalid calculation - don't update store
-    console.warn('Invalid calculation:', error);
-  }
-};
-
 // Create a separate component for the foreign currency section
 const ForeignCurrencyInput: React.FC<ForeignCurrencyInputProps> = ({
   entries,
@@ -323,6 +271,7 @@ const ForeignCurrencyInput: React.FC<ForeignCurrencyInputProps> = ({
         />
       )}
 
+      {warning && !error && <p className="text-xs text-amber-700" role="status">{warning}</p>}
       {entries.map((entry: ForeignCurrencyEntry, index: number) => (
         <div key={index} className="w-full grid grid-cols-1 sm:grid-cols-[240px,1fr,auto] gap-2">
           <div>
@@ -332,18 +281,15 @@ const ForeignCurrencyInput: React.FC<ForeignCurrencyInputProps> = ({
             />
           </div>
           <div>
-            <Input
-              type="text"
-              inputMode="decimal"
-              pattern="[\d+\-*/.() ]*"
+            <AmountInput
+              id={`foreign-amount-${index}`}
+              aria-label={`Amount in ${entry.currency}`}
               className="bg-white w-full"
-              value={entry.rawInput || ''}
-              onChange={(e) => {
-                onChange(index, 'amount', e.target.value);
-              }}
+              value={entry.amount}
+              onAmount={amount => onChange(index, 'amount', String(amount))}
               placeholder="Enter amount"
             />
-            {entry.amount > 0 && entry.currency !== currency && (
+            {entry.amount > 0 && entry.currency !== currency && Number.isFinite(convertAmount(entry.amount, entry.currency, currency)) && (
               <div className="mt-1 text-xs text-gray-500">
                 ≈ {formatCurrency(convertAmount(entry.amount, entry.currency, currency))}
               </div>
@@ -389,17 +335,14 @@ const CashInputField: React.FC<CashInputFieldProps> = ({
         <Label htmlFor={id}>{name}</Label>
       </div>
       <div className="relative w-full">
-        <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+        <div className="absolute top-0 h-10 left-3 flex items-center pointer-events-none">
           <span className="text-sm font-medium text-gray-900">{currency}</span>
         </div>
-        <Input
+        <AmountInput
           id={id}
-          type="text"
-          inputMode="decimal"
-          pattern="[\d+\-*/.() ]*"
           className="pl-12 text-sm bg-white w-full"
           value={value}
-          onChange={(e) => onChange(id, e)}
+          onAmount={amount => onChange(id, amount)}
           placeholder={id === 'cash_on_hand' ? "Enter amount or calculation (e.g. 1500+1500)" : "Enter amount or calculation"}
         />
       </div>
@@ -416,6 +359,7 @@ export function CashCalculator({
   initialValues = {},
   initialHawlMet = true
 }: CashCalculatorProps) {
+  const t = useTranslations('cash')
   const {
     cashValues,
     setCashValue,
@@ -424,21 +368,6 @@ export function CashCalculator({
     getTotalCash,
     getTotalZakatableCash
   } = useZakatStore()
-
-  // Track both display values and raw input values
-  const [rawInputValues, setRawInputValues] = useState<RawInputValues>({})
-  const [inputValues, setInputValues] = useState<InputValues>(() =>
-    Object.keys(cashValues).reduce((acc, key) => {
-      if (key === 'foreign_currency_entries') return acc
-      return {
-        ...acc,
-        [key]: typeof cashValues[key as keyof StoreCashValues] === 'number' &&
-          (cashValues[key as keyof StoreCashValues] as number) > 0
-          ? (cashValues[key as keyof StoreCashValues] as number).toString()
-          : ''
-      }
-    }, {} as InputValues)
-  )
 
   // Add a state to track if store has been hydrated
   const isHydrated = useStoreHydration()
@@ -474,13 +403,12 @@ export function CashCalculator({
   // Memoize event handlers to prevent recreation on each render
   const eventHandlers = useMemo(() => createEventHandlers({
     onUpdateValues,
-    setInputValues,
     cashHawlMet,
     cashValues,
     storeState,
     retryFetchRates,
     currency
-  }), [onUpdateValues, setInputValues, cashHawlMet, cashValues, storeState, retryFetchRates, currency])
+  }), [onUpdateValues, cashHawlMet, cashValues, storeState, retryFetchRates, currency])
 
   const { handleCurrencyChange, handleDisplayOnlyRefresh } = eventHandlers
 
@@ -534,10 +462,8 @@ export function CashCalculator({
 
   // Use the custom hook to manage foreign currency with improved options
   const updateForeignCurrencyStore = useCallback((entries: ForeignCurrencyEntry[], total: number) => {
-    console.log('CashCalculator: Updating foreign currency in store:', entries, total);
-    setCashValue('foreign_currency_entries', entries);
-    setCashValue('foreign_currency', total);
-  }, [setCashValue]);
+    useZakatStore.getState().updateCashValues({ foreign_currency_entries: entries, foreign_currency: total });
+  }, []);
 
   const {
     foreignCurrencies,
@@ -553,38 +479,7 @@ export function CashCalculator({
     updateStore: updateForeignCurrencyStore
   });
 
-  // Sync with store values - only after hydration is complete
-  useEffect(() => {
-    // Only run this effect after hydration to prevent wiping out values during initialization
-    if (!isHydrated) return
-
-    const newInputValues = CASH_KEYS.reduce((acc, key) => ({
-      ...acc,
-      [key]: typeof cashValues[key] === 'number' &&
-        (cashValues[key] as number) > 0
-        ? (cashValues[key] as number).toString()
-        : ''
-    }), {} as InputValues)
-
-    // Only update if values are different
-    const hasChanges = CASH_KEYS.some(
-      key => newInputValues[key] !== inputValues[key]
-    )
-
-    if (hasChanges) {
-      setInputValues(newInputValues)
-    }
-  }, [cashValues, inputValues, isHydrated])
-
-  // Handle store resets
   const handleStoreReset = useCallback(() => {
-    const emptyInputs = CASH_KEYS.reduce((acc, key) => ({
-      ...acc,
-      [key]: ''
-    }), {} as InputValues);
-
-    setInputValues(emptyInputs);
-    setRawInputValues({} as RawInputValues);
     setCashValue('foreign_currency_entries', []);
     setCashValue('foreign_currency', 0);
 
@@ -598,27 +493,7 @@ export function CashCalculator({
 
   useCalculatorReset(isHydrated, handleStoreReset)
 
-  // Optimize the value change handler with useCallback
-  const handleValueChange = useCallback((categoryId: string, event: React.ChangeEvent<HTMLInputElement>) => {
-    const inputValue = event.target.value;
-
-    // Allow numbers, decimal points, basic math operators, and spaces
-    if (!/^[\d+\-*/.() ]*$/.test(inputValue) && inputValue !== '') {
-      return; // Ignore invalid characters
-    }
-
-    validateAndProcessInput(
-      inputValue,
-      categoryId,
-      setCashValue,
-      setInputValues,
-      setRawInputValues
-    );
-  }, [setCashValue, setInputValues, setRawInputValues]);
-
-  const handleHawlChange = useCallback((value: boolean) => {
-    setCashHawlMet(value);
-  }, [setCashHawlMet]);
+  const handleValueChange = useCallback((key: string, amount: number) => setCashValue(key, amount), [setCashValue])
 
   return (
     <TooltipProvider>
@@ -629,8 +504,8 @@ export function CashCalculator({
           <section className="w-full">
             <FAQ
               title="Cash Holdings"
-              description="Enter all your cash and cash-equivalent holdings. Include any money that's easily accessible."
-              items={ASSET_FAQS.cash}
+              description={t('entryGuidance')}
+              topic="cash"
               defaultOpen={false}
             />
             <div className="mt-6 space-y-6 w-full">
@@ -662,7 +537,7 @@ export function CashCalculator({
                       id={category.id}
                       name={category.name}
                       currency={currency}
-                      value={(rawInputValues[category.id] as string) || (inputValues[category.id] as string) || ''}
+                      value={cashValues[category.id] as number}
                       onChange={handleValueChange}
                     />
                   )}

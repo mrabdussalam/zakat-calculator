@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from "react"
+import { useTranslations } from 'next-intl'
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { InfoIcon } from "lucide-react"
@@ -15,6 +16,7 @@ export interface HawlStatusProps {
   isHawlMet: boolean
   onChange: (checked: boolean) => void
   description?: string
+  receivables?: boolean
   className?: string
 }
 
@@ -22,14 +24,17 @@ export function HawlStatus({
   isHawlMet,
   onChange,
   description,
+  receivables,
   className
 }: HawlStatusProps) {
+  const t = useTranslations('hawl')
+  const id = React.useId()
   return (
     <div className={className}>
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Label htmlFor="hawl-status">Hawl Status</Label>
+            <Label htmlFor={id}>{t('label')}</Label>
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -37,18 +42,19 @@ export function HawlStatus({
                 </TooltipTrigger>
                 <TooltipContent>
                   <p className="max-w-xs text-sm">
-                    Hawl is a lunar year (approximately 354 days) that must pass before Zakat is due on an asset.
+                    {t('tooltip')}
                   </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
-          {description && (
-            <p className="text-sm text-gray-500">{description}</p>
-          )}
+          <p id={id + '-description'} className="text-sm text-gray-500">
+            {description ?? t(receivables ? 'receivables' : 'description')}
+          </p>
         </div>
         <Switch
-          id="hawl-status"
+          id={id}
+          aria-describedby={id + '-description'}
           checked={isHawlMet}
           onCheckedChange={onChange}
         />

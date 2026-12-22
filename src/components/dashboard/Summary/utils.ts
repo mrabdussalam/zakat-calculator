@@ -1,5 +1,5 @@
 import { AssetBreakdown } from "./types"
-import { WeightUnit, fromGrams, WEIGHT_UNITS } from '@/lib/utils/units'
+import { WeightUnit, weightText, WEIGHT_UNITS } from '@/lib/utils/units'
 import { GoldPurity } from '@/store/modules/metals.types'
 
 type MetalsBreakdownItem = {
@@ -24,6 +24,7 @@ export function adaptMetalsBreakdown(
       value: number
       weight: number
       purity?: GoldPurity
+      silverPurity?: number
       isZakatable: boolean
       isExempt: boolean
       zakatable: number
@@ -39,17 +40,12 @@ export function adaptMetalsBreakdown(
     zakatDue: breakdown.zakatDue,
     items: Object.entries(breakdown.items).reduce<Record<string, MetalsBreakdownItem>>((acc, [key, item]) => {
       // Convert weight from grams to selected unit
-      const convertedWeight = fromGrams(item.weight, weightUnit)
-      const formattedWeight = convertedWeight.toFixed(2)
+      const formattedWeight = weightText(item.weight, weightUnit)
       const unitSymbol = WEIGHT_UNITS[weightUnit].symbol
 
-      // Include purity in the label for gold items
-      let label = '';
-      if (key.includes('gold') && item.purity) {
-        label = `${key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} (${item.purity}, ${formattedWeight}${unitSymbol})`
-      } else {
-        label = `${key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} (${formattedWeight}${unitSymbol})`
-      }
+      const purity = item.purity ?? (item.silverPurity ? `${item.silverPurity}%` : '')
+      const name = key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+      const label = `${name} (${purity ? purity + ', ' : ''}${formattedWeight}${unitSymbol})`
 
       acc[key] = {
         value: item.value,
@@ -63,45 +59,6 @@ export function adaptMetalsBreakdown(
       }
       return acc
     }, {})
-  }
-}
-
-export function adaptRealEstateBreakdown(breakdown: {
-  total: number
-  zakatable: number
-  zakatDue: number
-  items: Record<string, {
-    value: number
-    isZakatable?: boolean
-    isExempt?: boolean
-    label: string
-    tooltip?: string
-    zakatable?: number
-  }>
-}, currency: string = 'USD'): AssetBreakdown {
-  // Transform real estate items to standard format
-  const adaptedItems = Object.entries(breakdown.items).reduce((acc, [key, item]) => {
-    const isZakatable = item.isZakatable ?? (!item.isExempt)
-    const zakatable = item.zakatable ?? (isZakatable ? item.value : 0)
-    const zakatDue = zakatable * 0.025 // 2.5% Zakat rate
-
-    acc[key] = {
-      value: item.value,
-      isZakatable,
-      zakatable,
-      zakatDue,
-      label: item.label,
-      tooltip: item.tooltip || (item.isExempt ? 'Exempt from Zakat' : `${item.label}: ${item.value.toLocaleString('en-US', { style: 'currency', currency })}`),
-      isExempt: item.isExempt
-    }
-    return acc
-  }, {} as AssetBreakdown['items'])
-
-  return {
-    total: breakdown.total,
-    zakatable: breakdown.zakatable,
-    zakatDue: breakdown.zakatDue,
-    items: adaptedItems
   }
 }
 

@@ -47,8 +47,8 @@ export interface CashInputFieldProps {
   id: string
   name: string
   currency: string
-  value: string
-  onChange: (id: string, event: React.ChangeEvent<HTMLInputElement>) => void
+  value: number
+  onChange: (id: string, amount: number) => void
 }
 
 // Conversion Status component props
@@ -62,7 +62,6 @@ export interface ConversionStatusProps {
 // Event handler utilities props
 export interface EventHandlerProps {
   onUpdateValues: (values: Record<string, number>) => void
-  setInputValues: React.Dispatch<React.SetStateAction<InputValues>>
   cashHawlMet: boolean
   cashValues: CashValues
   storeState: {
@@ -78,7 +77,6 @@ export interface InputValidationProps {
   inputValue: string
   categoryId: string
   setCashValue: (key: string, value: number) => void
-  setInputValues: React.Dispatch<React.SetStateAction<InputValues>>
   setRawInputValues: React.Dispatch<React.SetStateAction<RawInputValues>>
 }
 

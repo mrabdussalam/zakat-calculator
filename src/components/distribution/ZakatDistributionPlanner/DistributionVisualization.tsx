@@ -164,9 +164,7 @@ export function SankeyVisualization() {
     const chartInitializedRef = useRef<boolean>(false)
     const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
 
-    // Memoize breakdown and derived values to prevent unnecessary recalculations
-    const breakdown = useMemo(() => getBreakdown(), [getBreakdown]);
-    const totalZakat = useMemo(() => breakdown.combined.zakatDue, [breakdown]);
+    const totalZakat = getBreakdown().combined.zakatDue
 
     // Memoize allocated and remaining amounts
     const { totalAllocated, remaining, allocatedPercentage, remainingPercentage } = useMemo(() => {

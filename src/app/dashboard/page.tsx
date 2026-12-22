@@ -5,6 +5,7 @@ import { AssetList, ASSETS, Calculator, Summary } from '@/components/dashboard'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { buildZakatCsv } from '@/lib/zakatCsv'
 import { useZakatStore } from '@/store/zakatStore'
 import { cn } from '@/lib/utils'
 import { Menu, X } from 'lucide-react'
@@ -19,6 +20,7 @@ import { FeedbackFormModal } from '@/components/ui/FeedbackFormModal'
 import { RefreshIcon } from '@/components/ui/icons'
 import Link from 'next/link'
 import { trackEvent, AnalyticsEvents } from '@/lib/analytics'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { useTranslations } from 'next-intl'
 
 // Local types not exported from the hook
@@ -54,6 +56,7 @@ export default function DashboardPage() {
     handleReset,
   } = useDashboardState()
 
+  const [resetOpen, setResetOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isMobileSummaryOpen, setIsMobileSummaryOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
@@ -67,6 +70,8 @@ export default function DashboardPage() {
   })
 
   // Refresh stored market holdings once after hydration. Currency changes have a separate flow.
+  const canExport = useZakatStore(store => store.metalPrices.currency === store.currency &&
+    store.metalPrices.gold > 0 && store.metalPrices.silver > 0)
   const hydrated = useStoreHydration()
   const refreshed = useRef(false)
   useEffect(() => {
@@ -158,91 +163,7 @@ export default function DashboardPage() {
     try {
       const zakatStore = useZakatStore.getState();
 
-      // Get all the values needed
-      const breakdown = zakatStore.getBreakdown();
-
-      const stockBreakdown = zakatStore.getStocksBreakdown();
-      const metalsBreakdown = zakatStore.getMetalsBreakdown();
-      const realEstateBreakdown = zakatStore.getRealEstateBreakdown();
-      const cryptoBreakdown = zakatStore.getCryptoBreakdown();
-      const cashBreakdown = zakatStore.getCashBreakdown();
-      const retirementBreakdown = zakatStore.getRetirementBreakdown();
-      const debtBreakdown = zakatStore.getDebtBreakdown();
-
-      // Create CSV header row with consistent formatting
-      let csvContent = "Asset Type,Subcategory,Value,Zakatable Value,Zakat Due,Hawl Status,Currency\n";
-
-      // Function to ensure consistent empty line after each asset section
-      const addEmptyLine = () => {
-        if (!csvContent.endsWith("\n\n")) {
-          csvContent += "\n";
-        }
-      };
-
-      // Helper function to add an asset type to the CSV
-      const addAssetToCSV = (
-        assetType: string,
-        breakdown: { items?: Record<string, { value: number; zakatable?: number; zakatDue?: number; label?: string }> },
-        hawlMet: boolean
-      ) => {
-        if (!breakdown || !breakdown.items) return;
-
-        const hawlStatus = hawlMet ? "Met" : "Not Met";
-
-        Object.entries(breakdown.items).forEach(([itemKey, itemData]) => {
-          if (!itemData || typeof itemData.value !== 'number') return;
-
-          const value = itemData.value;
-          const zakatable = typeof itemData.zakatable === 'number' ? itemData.zakatable : 0;
-          const zakatDue = typeof itemData.zakatDue === 'number' ? itemData.zakatDue : 0;
-          const label = itemData.label || itemKey;
-
-          csvContent += `${assetType},${label},${value.toFixed(2)},${zakatable.toFixed(2)},${zakatDue.toFixed(2)},${hawlStatus},${state.currency}\n`;
-        });
-
-        addEmptyLine();
-      };
-
-      // Add all asset types
-      if (cashBreakdown) addAssetToCSV("Cash & Bank", cashBreakdown, zakatStore.cashHawlMet);
-      if (metalsBreakdown && metalsBreakdown.items) {
-        const hawlStatus = zakatStore.metalsHawlMet ? "Met" : "Not Met";
-
-        const metalNameMap: Record<string, string> = {
-          "gold_regular": "Gold (Regular Use)",
-          "gold_occasional": "Gold (Occasional Use)",
-          "gold_investment": "Gold Investment",
-          "silver_regular": "Silver (Regular Use)",
-          "silver_occasional": "Silver (Occasional Use)",
-          "silver_investment": "Silver Investment"
-        };
-
-        Object.entries(metalsBreakdown.items).forEach(([itemKey, itemData]) => {
-          if (!itemData || typeof itemData.value !== 'number') return;
-
-          const value = itemData.value;
-          const zakatable = typeof itemData.zakatable === 'number' ? itemData.zakatable : 0;
-          const zakatDue = typeof itemData.zakatDue === 'number' ? itemData.zakatDue : 0;
-          const label = metalNameMap[itemKey] || itemKey;
-
-          csvContent += `Precious Metals,${label},${value.toFixed(2)},${zakatable.toFixed(2)},${zakatDue.toFixed(2)},${hawlStatus},${state.currency}\n`;
-        });
-
-        addEmptyLine();
-      }
-      if (stockBreakdown) addAssetToCSV("Stocks & Investments", stockBreakdown, zakatStore.stockHawlMet);
-      if (retirementBreakdown) addAssetToCSV("Retirement Accounts", retirementBreakdown, zakatStore.retirementHawlMet);
-      if (realEstateBreakdown) addAssetToCSV("Real Estate", realEstateBreakdown, zakatStore.realEstateHawlMet);
-      if (cryptoBreakdown) addAssetToCSV("Cryptocurrency", cryptoBreakdown, zakatStore.cryptoHawlMet);
-      if (debtBreakdown) addAssetToCSV("Debt & Liabilities", debtBreakdown, zakatStore.debtHawlMet);
-
-      // Ensure consistent spacing before summary section
-      if (!csvContent.endsWith("\n\n")) {
-        csvContent += "\n";
-      }
-
-      // Add summary row
-      csvContent += `Summary,Total,${breakdown.combined.totalValue.toFixed(2)},${breakdown.combined.zakatableValue.toFixed(2)},${breakdown.combined.zakatDue.toFixed(2)},,${state.currency}\n`;
+      const csvContent = buildZakatCsv(zakatStore)
 
       // Get formatted date for filename
       const date = new Date();
@@ -320,6 +241,20 @@ export default function DashboardPage() {
 
   return (
     <TooltipProvider>
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tc('resetTitle')}</DialogTitle>
+            <DialogDescription>{tc('resetDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild><Button variant="outline">{tc('cancel')}</Button></DialogClose>
+            <Button className="bg-red-700 hover:bg-red-800" onClick={() => {
+              if (handleReset()) setResetOpen(false)
+            }}>{tc('resetConfirm')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {isConvertingCurrency && (
         <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
           <div className="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
@@ -356,7 +291,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <FeedbackFormModal />
                 <Button
-                  onClick={handleReset}
+                  onClick={() => setResetOpen(true)}
                   variant="ghost"
                   size="sm"
                   className="rounded-full"
@@ -365,6 +300,7 @@ export default function DashboardPage() {
                 </Button>
                 <Button
                   onClick={handleExportCSV}
+                  disabled={!canExport || isConvertingCurrency}
                   variant="outline"
                   size="sm"
                   className="rounded-full hidden lg:flex"
@@ -457,7 +393,9 @@ export default function DashboardPage() {
               <div className="h-full flex flex-col">
                 <div className="px-4 py-3 border-b border-gray-100">
                   <div className="flex items-center justify-between">
-                    <h2 className="section-title">{t('summary')}</h2>
+                    <h2 className="section-title mr-auto">{t('summary')}</h2>
+                    <Button variant="outline" size="sm" className="rounded-full" onClick={handleExportCSV}
+                      disabled={!canExport || isConvertingCurrency}>{tc('exportCsv')}</Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -469,12 +407,8 @@ export default function DashboardPage() {
                     </Button>
                   </div>
                 </div>
-                <div className="flex-1 overflow-auto">
-                  <ScrollArea className="h-full">
-                    <div className="p-4">
-                      <Summary currency={state.currency} />
-                    </div>
-                  </ScrollArea>
+                <div className="min-w-0 flex-1 overflow-y-auto p-4">
+                  <Summary currency={state.currency} />
                 </div>
               </div>
             </motion.div>
@@ -581,7 +515,7 @@ export default function DashboardPage() {
           {/* Right Column - Dashboard/Summary */}
           <motion.div
             variants={innerVariants}
-            className="min-h-0 border-l border-gray-100 lg:block hidden"
+            className="min-h-0 min-w-0 border-l border-gray-100 lg:block hidden"
           >
             <div className="h-full flex flex-col">
               <motion.div
@@ -604,7 +538,7 @@ export default function DashboardPage() {
                     */}
                     <FeedbackFormModal />
                     <Button
-                      onClick={handleReset}
+                      onClick={() => setResetOpen(true)}
                       variant="ghost"
                       size="sm"
                       className="rounded-full"
@@ -613,6 +547,7 @@ export default function DashboardPage() {
                     </Button>
                     <Button
                       onClick={handleExportCSV}
+                      disabled={!canExport || isConvertingCurrency}
                       variant="outline"
                       size="sm"
                       className="rounded-full"
@@ -627,7 +562,8 @@ export default function DashboardPage() {
                   variants={innerVariants}
                   className="h-full"
                 >
-                  <div className="px-6 pb-8">
+                  {/* Keep the scroll area's intrinsic width from clipping the summary table. */}
+                  <div className="px-6 pb-8 [contain:inline-size]">
                     <div className="rounded-3xl border border-gray-100 bg-white p-6">
                       <Summary
                         currency={state.currency}

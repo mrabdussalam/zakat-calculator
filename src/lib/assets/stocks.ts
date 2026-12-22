@@ -1,6 +1,17 @@
 import { AssetType, AssetBreakdown, AssetBreakdownItem, ZAKAT_RATE, safeCalculate } from './types'
+import Decimal from 'decimal.js'
+import { sumAmounts } from '../utils/currency'
 
-const PASSIVE_FUND_RATE = 0.3 // 30% rule for passive funds
+function activeTotal(holdings: StockHolding[]) {
+  return Array.isArray(holdings)
+    ? sumAmounts(holdings.map(stock => Number.isFinite(stock.marketValue) ? stock.marketValue : 0))
+    : 0
+}
+
+// Quick estimate for passive funds. Keep fractional cents until the portfolio payment.
+export function passiveFundBase(marketValue: number) {
+  return new Decimal(marketValue).times(0.30).toNumber()
+}
 
 /**
  * Stocks Calculator - Calculates Zakat on various investment assets
@@ -15,6 +26,7 @@ const PASSIVE_FUND_RATE = 0.3 // 30% rule for passive funds
 // Stock-specific interfaces
 export interface StockHolding {
   symbol: string
+  fxFallback?: boolean
   shares: number
   currentPrice: number
   marketValue: number
@@ -78,10 +90,7 @@ export const stocks: AssetType = {
     if (!values) return 0
 
     // Active Trading Stocks - Use marketValue which is already calculated
-    const activeValue = Array.isArray(values.activeStocks)
-      ? values.activeStocks.reduce((sum, stock) =>
-        sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0)
-      : 0
+    const activeValue = activeTotal(values.activeStocks)
 
     // Passive Investments - Use stored marketValue
     const passiveValue = values.passiveInvestments && Number.isFinite(values.passiveInvestments.marketValue)
@@ -103,10 +112,7 @@ export const stocks: AssetType = {
     if (!values || !hawlMet) return 0
 
     // Active Trading Stocks - Full amount is zakatable
-    const activeValue = Array.isArray(values.activeStocks)
-      ? values.activeStocks.reduce((sum, stock) =>
-        sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0)
-      : 0
+    const activeValue = activeTotal(values.activeStocks)
     const activeZakatable = hawlMet ? activeValue : 0
 
     // Passive Investments - Use stored zakatable value
@@ -121,7 +127,7 @@ export const stocks: AssetType = {
     // Investment Funds - Apply 30% rule for passive funds
     const fundValue = safeCalculate(values.fund_value)
     const fundZakatable = hawlMet
-      ? (values.is_passive_fund ? fundValue * PASSIVE_FUND_RATE : fundValue)
+      ? (values.is_passive_fund ? passiveFundBase(fundValue) : fundValue)
       : 0
 
     // Return total zakatable amount, ensuring it's a valid number
@@ -140,8 +146,7 @@ export const stocks: AssetType = {
     }
 
     // Active Trading Stocks - Calculate from activeStocks array
-    const activeValue = (values.activeStocks || []).reduce((sum, stock) =>
-      sum + stock.marketValue, 0)
+    const activeValue = activeTotal(values.activeStocks)
     const activeZakatable = hawlMet ? activeValue : 0
     const activeZakatDue = activeZakatable * ZAKAT_RATE
 
@@ -159,7 +164,7 @@ export const stocks: AssetType = {
     // Investment Funds
     const fundValue = safeCalculate(values.fund_value)
     const fundZakatable = hawlMet
-      ? (values.is_passive_fund ? fundValue * PASSIVE_FUND_RATE : fundValue)
+      ? (values.is_passive_fund ? passiveFundBase(fundValue) : fundValue)
       : 0
     const fundZakatDue = fundZakatable * ZAKAT_RATE
 

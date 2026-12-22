@@ -3,16 +3,12 @@
 import { useCallback, useState, useEffect } from 'react'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { useZakatStore } from '@/store/zakatStore'
-import { evaluateExpression } from '@/lib/utils'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
-import { DebtCalculatorProps, DebtCategory } from './types'
-import { FAQItem } from '@/config/faqs'
-import { validateDebtValues } from '@/lib/validation/debt'
+import { DebtCalculatorProps, DebtCategory, DebtKey } from './types'
 
 // Define debt categories
 const RECEIVABLE_CATEGORIES: DebtCategory[] = [
@@ -40,62 +36,14 @@ export function DebtCalculator({
     currency,
     onUpdateValues,
     onCalculatorChange,
-    onOpenSummary,
-    initialValues,
-    initialHawlMet
+    onOpenSummary
 }: DebtCalculatorProps) {
-    // Get store as any type to bypass TypeScript errors
-    const store = useZakatStore() as any
+    const { debtValues, setDebtValue } = useZakatStore()
 
-    // Access debt-related properties
-    const {
-        debtValues,
-        debtHawlMet,
-        setDebtValue,
-        setDebtHawlMet,
-        resetDebtValues
-    } = store
-
-    // Local state for input values
-    const [inputValues, setInputValues] = useState<Record<string, number | string>>({})
-    const [rawInputValues, setRawInputValues] = useState<Record<string, string>>({})
-    const [errors, setErrors] = useState<Record<string, string>>({})
     const isHydrated = useStoreHydration()
-
-    // Initialize input values from store after hydration
-    useEffect(() => {
-        if (!isHydrated) return
-        if (debtValues) {
-            const initialInputs: Record<string, number | string> = {}
-
-            // Set receivables
-            if (debtValues.receivables && debtValues.receivables !== 0) {
-                initialInputs.receivables = debtValues.receivables
-            }
-
-            // Set liabilities
-            if (debtValues.short_term_liabilities && debtValues.short_term_liabilities !== 0) {
-                initialInputs.short_term_liabilities = debtValues.short_term_liabilities
-            }
-
-            if (debtValues.long_term_liabilities_annual && debtValues.long_term_liabilities_annual !== 0) {
-                initialInputs.long_term_liabilities_annual = debtValues.long_term_liabilities_annual
-            }
-
-            setInputValues(initialInputs)
-        }
-
-        // Set Hawl to true by default
-        if (!initialHawlMet && !debtHawlMet) {
-            setDebtHawlMet(true)
-        }
-    }, [isHydrated, debtValues, initialHawlMet, debtHawlMet, setDebtHawlMet])
 
     // Handle store resets
     const handleStoreReset = useCallback(() => {
-        setInputValues({});
-        setRawInputValues({});
-        setErrors({});
         setTimeout(() => {
             onUpdateValues?.({
                 receivables: 0,
@@ -107,70 +55,11 @@ export function DebtCalculator({
 
     useCalculatorReset(isHydrated, handleStoreReset)
 
-    // Handle input changes
-    const handleValueChange = useCallback((key: string, event: React.ChangeEvent<HTMLInputElement>) => {
-        const inputValue = event.target.value
-
-        // Store raw input
-        setRawInputValues(prev => ({
-            ...prev,
-            [key]: inputValue
-        }))
-
-        try {
-            // Evaluate expression (e.g., "1000+500")
-            const numericValue = evaluateExpression(inputValue)
-
-            // Update local state
-            setInputValues(prev => ({
-                ...prev,
-                [key]: numericValue
-            }))
-
-            // Update store
-            setDebtValue(key, numericValue)
-
-            // Clear error if exists
-            if (errors[key]) {
-                setErrors(prev => {
-                    const newErrors = { ...prev }
-                    delete newErrors[key]
-                    return newErrors
-                })
-            }
-
-            // Validate all values after update
-            const updatedValues = {
-                ...debtValues,
-                [key]: numericValue
-            }
-            const validation = validateDebtValues(updatedValues)
-            if (!validation.isValid) {
-                setErrors(prev => ({
-                    ...prev,
-                    ...validation.errors
-                }))
-            }
-
-            // Calculate updated totals
-            const receivables = key === 'receivables' ? numericValue : (debtValues.receivables || 0);
-            const shortTermLiabilities = key === 'short_term_liabilities' ? numericValue : (debtValues.short_term_liabilities || 0);
-            const longTermLiabilities = key === 'long_term_liabilities_annual' ? numericValue : (debtValues.long_term_liabilities_annual || 0);
-
-            // Update parent component with all values to ensure proper recalculation
-            onUpdateValues?.({
-                receivables,
-                short_term_liabilities: shortTermLiabilities,
-                long_term_liabilities_annual: longTermLiabilities
-            });
-        } catch (error) {
-            // Handle invalid input
-            setErrors(prev => ({
-                ...prev,
-                [key]: 'Invalid number format'
-            }))
-        }
-    }, [setDebtValue, errors, debtValues, onUpdateValues])
+    const handleValueChange = (key: string, amount: number) => {
+        setDebtValue(key as DebtKey, amount)
+        const { receivables, short_term_liabilities, long_term_liabilities_annual } = useZakatStore.getState().debtValues
+        onUpdateValues?.({ receivables, short_term_liabilities, long_term_liabilities_annual })
+    }
 
     return (
         <div className="space-y-8 w-full">
@@ -181,13 +70,7 @@ export function DebtCalculator({
                     <FAQ
                         title="Money Owed to You (Receivables)"
                         description="Enter money that others owe you that you expect to be repaid."
-                        items={{
-                            items: (ASSET_FAQS.debt?.items || []).filter((faq: FAQItem) =>
-                                faq.question === "What debts are zakatable?" ||
-                                faq.question === "How do I handle money owed to me?"
-                            ),
-                            sources: ASSET_FAQS.debt?.sources
-                        }}
+                        topic="receivables"
                         defaultOpen={false}
                     />
                     <div className="mt-6 space-y-6 w-full">
@@ -199,24 +82,18 @@ export function DebtCalculator({
                                     </Label>
                                 </div>
                                 <div className="relative w-full">
-                                    <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                                    <div className="absolute top-0 h-10 left-3 flex items-center pointer-events-none">
                                         <span className="text-sm font-medium text-gray-900">{currency}</span>
                                     </div>
-                                    <Input
+                                    <AmountInput
                                         id={category.id}
-                                        type="text"
-                                        inputMode="decimal"
-                                        pattern="[\d+\-*/.() ]*"
                                         className="pl-12 text-sm bg-white w-full"
-                                        value={(rawInputValues[category.id] as string) || (inputValues[category.id] && inputValues[category.id] !== 0 ? inputValues[category.id].toString() : '')}
-                                        onChange={(e) => handleValueChange(category.id, e)}
+                                        value={debtValues[category.id as DebtKey]}
+                                        onAmount={amount => handleValueChange(category.id, amount)}
                                         placeholder="Enter amount or calculation"
-                                        error={errors[category.id]}
                                     />
                                 </div>
-                                {errors[category.id] && (
-                                    <p className="text-sm text-red-500">{errors[category.id]}</p>
-                                )}
+
                                 <p className="text-xs text-gray-500">
                                     Debts owed to you are considered part of your zakatable assets.
                                 </p>
@@ -230,17 +107,7 @@ export function DebtCalculator({
                     <FAQ
                         title="Money You Owe (Liabilities)"
                         description="Enter money that you owe to others. These amounts can be deducted from your zakatable assets."
-                        items={{
-                            items: (ASSET_FAQS.debt?.items || []).filter((faq: FAQItem) =>
-                                faq.question === "How are long-term debts handled?" ||
-                                faq.question === "Are all liabilities deductible?" ||
-                                faq.question === "Can I deduct my student loan from my zakat calculation?" ||
-                                faq.question === "Do I pay zakat on my mortgage?" ||
-                                faq.question === "Are business loans deductible in zakat calculation?" ||
-                                faq.question === "Should I deduct my monthly bills when calculating zakat?"
-                            ),
-                            sources: ASSET_FAQS.debt?.sources
-                        }}
+                        topic="liabilities"
                         defaultOpen={false}
                     />
                     <div className="mt-6 space-y-6 w-full">
@@ -257,24 +124,18 @@ export function DebtCalculator({
                                     </span>
                                 </div>
                                 <div className="relative w-full">
-                                    <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                                    <div className="absolute top-0 h-10 left-3 flex items-center pointer-events-none">
                                         <span className="text-sm font-medium text-gray-900">{currency}</span>
                                     </div>
-                                    <Input
+                                    <AmountInput
                                         id={category.id}
-                                        type="text"
-                                        inputMode="decimal"
-                                        pattern="[\d+\-*/.() ]*"
                                         className="pl-12 text-sm bg-white w-full"
-                                        value={(rawInputValues[category.id] as string) || (inputValues[category.id] && inputValues[category.id] !== 0 ? inputValues[category.id].toString() : '')}
-                                        onChange={(e) => handleValueChange(category.id, e)}
+                                        value={debtValues[category.id as DebtKey]}
+                                        onAmount={amount => handleValueChange(category.id, amount)}
                                         placeholder="Enter amount or calculation"
-                                        error={errors[category.id]}
                                     />
                                 </div>
-                                {errors[category.id] && (
-                                    <p className="text-sm text-red-500">{errors[category.id]}</p>
-                                )}
+
                                 <p className="text-xs text-gray-500">
                                     {category.id === 'short_term_liabilities' ?
                                         'Current month\'s utility bills, rent, or any personal loans due within a year.' :

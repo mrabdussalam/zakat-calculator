@@ -1,6 +1,6 @@
 'use client'
 
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import { 
@@ -12,7 +12,6 @@ import {
 import { StockValues } from '@/lib/assets/stocks'
 import { Button } from '@/components/ui/button'
 import { FAQ } from '@/components/ui/faq'
-import { ASSET_FAQS } from '@/config/faqs'
 
 const DIVIDEND_FIELDS = [
   {
@@ -25,7 +24,7 @@ const DIVIDEND_FIELDS = [
 interface DividendEarningsTabProps {
   currency: string
   inputValues: StockValues
-  onValueChange: (fieldId: keyof StockValues, event: React.ChangeEvent<HTMLInputElement>) => void
+  onValueChange: (amount: number) => void
 }
 
 export function DividendEarningsTab({ 
@@ -39,7 +38,7 @@ export function DividendEarningsTab({
       <FAQ
         title="Dividend Earnings"
         description="Enter the total amount of dividends you received from all investments this year. This can be found in your brokerage statement under 'Dividend Income' or 'Earnings Summary'."
-        items={ASSET_FAQS.stocks.dividend}
+        topic="dividend"
         defaultOpen={false}
       />
 
@@ -62,17 +61,14 @@ export function DividendEarningsTab({
               </TooltipProvider>
             </div>
             <div className="relative">
-              <div className="absolute inset-y-0 left-3 flex items-center">
+              <div className="absolute top-0 h-10 left-3 flex items-center">
                 <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
               </div>
-              <Input
+              <AmountInput
                 id={field.id}
-                type="text"
-                inputMode="decimal"
-                pattern="[\d+\-*/.() ]*"
                 className="pl-12"
-                value={String(inputValues[field.id] || '')}
-                onChange={(e) => onValueChange(field.id, e)}
+                value={Number(inputValues[field.id]) || 0}
+                onAmount={onValueChange}
                 placeholder="Enter total dividends earned"
               />
             </div>

@@ -109,7 +109,7 @@ test('crypto quotes use provider time, keep sub-cent precision, and update the w
   fetch.mockImplementation(() => response({ ...quote, price: 0.004723 }))
   await initial.updatePrices()
   expect(initial.getTotalCrypto()).toBe(47.23)
-  expect(useZakatStore.getState().cryptoValues.coins).toHaveLength(1)
+  expect(useZakatStore.getState().cryptoValues.coins.map(c => c.quantity)).toEqual([5000, 5000])
 })
 
 test('Coinbase can supply a quote when CoinGecko fails', async () => {
@@ -174,4 +174,58 @@ test('when both providers fail a previously fetched quote keeps its original dat
   fetch.mockRejectedValue(new Error('offline'))
   const retained = await (await crypto(request('symbol=LTC'))).json()
   expect(retained).toMatchObject({ price: 78.912, isFallback: true, lastUpdated: quote.lastUpdated })
+})
+
+test('adding shares increases the position while editing replaces the count', async () => {
+  await initial.addActiveStock('AAPL', 10, 200)
+  await initial.addActiveStock('aapl', 5, 200)
+  expect(initial.getTotalStocks()).toBe(3000)
+  expect(initial.getActiveStocksBreakdown().stocks).toMatchObject([{ shares: 15, currentPrice: 200 }])
+  await initial.updateActiveStock('AAPL', 8)
+  expect(initial.getTotalStocks()).toBe(1600)
+})
+
+test('BTC lots refresh together but removing one keeps the other quantity', async () => {
+  const quote = { symbol: 'BTC', currency: 'USD', price: 45538, lastUpdated }
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response(quote))
+  await initial.addCoin('BTC', 0.1)
+  await initial.addCoin('BTC', 0.3)
+  await initial.updatePrices('USD', true)
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls[2][0]).toContain('refresh=true')
+  expect(useZakatStore.getState().cryptoValues.coins.map(c => c.quantity)).toEqual([0.1, 0.3])
+  expect(initial.getTotalCrypto()).toBe(18215.2)
+  initial.removeCoin('BTC', 1)
+  expect(initial.getTotalCrypto()).toBe(4553.8)
+  expect(useZakatStore.getState().cryptoValues.coins.map(c => c.quantity)).toEqual([0.1])
+})
+
+test('explicit refresh bypasses the crypto quote cache and can use Coinbase for LTC', async () => {
+  const fetch = jest.spyOn(global, 'fetch')
+    .mockImplementationOnce(() => response({ litecoin: { usd: 40 } }))
+    .mockRejectedValueOnce(new Error('rate limited'))
+    .mockImplementationOnce(() => response({ data: { base: 'LTC', currency: 'USD', amount: '42.20' } }))
+  await jest.isolateModulesAsync(async () => {
+    const { GET } = await import('@/app/api/prices/crypto/route')
+    expect((await (await GET(request('symbol=LTC'))).json()).price).toBe(40)
+    expect(await (await GET(request('symbol=LTC&refresh=true'))).json()).toMatchObject({ source: 'coinbase', price: 42.2 })
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+})
+
+test('US class aliases, foreign listing search and exact delayed listing identity', async () => {
+  const search = (await import('@/app/api/search/stocks/route')).GET
+  jest.spyOn(global, 'fetch').mockImplementation(url => {
+    const path = String(url)
+    if (path.includes('api.stockanalysis.com/api/search')) return response({ data: [
+      { s: 'nse/RELIANCE', t: 'sy', st: 's', n: 'Reliance Industries' }
+    ] })
+    if (path.includes('/quote/nse/RELIANCE/')) return Promise.resolve(new Response(
+      'exchange_symbol:"NSE:RELIANCE",quote:{p:1233.8,ts:1797838252000,uid:"NSE-RELIANCE"},curr:{main:"INR",price:"INR"}'))
+    if (path.includes('/quote/BRK.B/')) return response({ data: { symbol: 'BRK.B', primaryData: { lastSalePrice: '$512.70' } } })
+    return Promise.resolve(new Response(null, { status: 429 }))
+  })
+  expect(await (await search(request('q=Reliance'))).json()).toMatchObject([{ symbol: 'RELIANCE.NS', exchange: 'NSE' }])
+  expect(await (await stocks(request('symbol=RELIANCE.NS&currency=INR'))).json()).toMatchObject({ price: 1233.8, currency: 'INR' })
+  expect(await (await stocks(request('symbol=BRK.B'))).json()).toMatchObject({ symbol: 'BRK.B', price: 512.7 })
 })

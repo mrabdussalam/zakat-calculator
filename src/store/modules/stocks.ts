@@ -1,11 +1,11 @@
-import { StockValues, StockPrices, StockHolding } from '@/lib/assets/stocks'
+import { stocks, StockValues, StockPrices, StockHolding } from '@/lib/assets/stocks'
 import { initialStockPrices, DEFAULT_HAWL_STATUS } from '../constants'
 import { getAssetType } from '@/lib/assets/registry'
 import { getStockPrice, getBatchStockPrices } from '@/lib/api/stocks'
 import { Investment, PassiveCalculations } from '@/lib/assets/types'
 import { StateCreator } from 'zustand'
 import { ZakatState, ActiveStock } from '../types'
-import { NISAB, ZAKAT_RATE } from '@/lib/constants'
+import { ZAKAT_RATE } from '@/lib/constants'
 import { roundCurrency } from '@/lib/utils/currency'
 
 import { getFallbackRate } from '@/lib/constants/currency'
@@ -191,7 +191,7 @@ export interface StocksSlice {
   passiveInvestments?: CurrentPassiveInvestmentState
 
   // Active Trading Actions
-  addActiveStock: (symbol: string, shares: number, manualPrice?: number, currency?: string) => Promise<void>
+  addActiveStock: (symbol: string, shares: number, manualPrice?: number, currency?: string, replaceShares?: boolean) => Promise<void>
   updateActiveStock: (symbol: string, shares: number) => Promise<void>
   removeActiveStock: (symbol: string) => void
   updateStockPrices: (targetCurrency?: string, fromCurrency?: string) => Promise<void>
@@ -299,24 +299,26 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
   },
 
   // Active Trading Actions
-  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency = get().currency) => {
-    symbol = symbol.trim().toUpperCase()
+  addActiveStock: async (symbol: string, shares: number, manualPrice?: number, currency = get().currency, replaceShares = false) => {
+    symbol = symbol.trim().toUpperCase().replace(/^BRK\.([AB])$/, 'BRK-$1')
     if (!symbol || !Number.isFinite(shares) || shares <= 0) throw new Error('Invalid symbol or shares')
     const startCurrency = get().currency
     const quote = manualPrice === undefined
       ? await getStockPrice(symbol, currency)
-      : { price: manualPrice, source: 'manual', lastUpdated: new Date().toISOString(), marketTime: undefined }
+      : { price: manualPrice, source: 'manual', fxFallback: false, lastUpdated: new Date().toISOString(), marketTime: undefined }
     if (startCurrency !== get().currency) throw new Error('Currency changed. Please try again.')
     if (!Number.isFinite(quote.price) || quote.price <= 0) throw new Error('Invalid price')
-    const marketValue = roundCurrency(shares * quote.price)
-    const holding = {
-      symbol, shares, currency, currentPrice: quote.price, marketValue,
-      zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
-      lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
-    }
     set(state => {
       const activeStocks = [...state.stockValues.activeStocks]
       const index = activeStocks.findIndex(stock => stock.symbol.toUpperCase() === symbol)
+      const quantity = (!replaceShares && index >= 0 ? activeStocks[index].shares : 0) + shares
+      const marketValue = roundCurrency(quantity * quote.price)
+      if (!Number.isFinite(marketValue) || marketValue > Number.MAX_SAFE_INTEGER) throw new Error('This position is too large.')
+      const holding = {
+        symbol, shares: quantity, currency, fxFallback: quote.fxFallback, currentPrice: quote.price, marketValue,
+        zakatDue: roundCurrency(marketValue * ZAKAT_RATE), source: quote.source,
+        lastUpdated: quote.lastUpdated, marketTime: quote.marketTime
+      }
       if (index === -1) activeStocks.push(holding)
       else activeStocks[index] = holding
       const total = roundCurrency(activeStocks.reduce((sum, stock) => sum + stock.marketValue, 0))
@@ -328,7 +330,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
 
   updateActiveStock: async (symbol: string, shares: number) => {
     const existing = get().stockValues.activeStocks.find(stock => stock.symbol === symbol.toUpperCase())
-    await get().addActiveStock(symbol, shares, existing?.source === 'manual' ? existing.currentPrice : undefined)
+    await get().addActiveStock(symbol, shares, existing?.source === 'manual' ? existing.currentPrice : undefined, get().currency, true)
   },
 
   removeActiveStock: (symbol: string) => {
@@ -371,6 +373,7 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
           lastUpdated: quote?.lastUpdated ?? stock.lastUpdated,
           source: quote?.source ?? stock.source,
           marketTime: quote ? quote.marketTime : stock.marketTime,
+          fxFallback: quote ? quote.fxFallback : originalCurrency !== currency || stock.fxFallback,
           isStale: !quote && !manual
         }
       })
@@ -429,49 +432,10 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
   setStockHawl: (value: boolean) => set({ stockHawlMet: value }),
 
   // Getters
-  getTotalStocks: () => {
-    const state = get()
-
-    // Get active stocks total
-    const activeTotal = Array.isArray(state.stockValues?.activeStocks)
-      ? state.stockValues.activeStocks.reduce(
-        (sum: number, stock: ActiveStock) => sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0),
-        0
-      )
-      : 0
-
-    // Get passive investments total from new state structure
-    const passiveTotal = state.stockValues?.passiveInvestments?.marketValue || 0
-
-    // Get dividend total
-    const dividendTotal = state.stockValues?.total_dividend_earnings || 0
-
-    // Return total, ensuring it's a valid number
-    const total = activeTotal + passiveTotal + dividendTotal
-    return Number.isFinite(total) ? roundCurrency(total) : 0
-  },
-
+  getTotalStocks: () => roundCurrency(stocks.calculateTotal(get().stockValues)),
   getTotalZakatableStocks: () => {
     const state = get()
-    if (!state.stockHawlMet) return 0
-
-    // Get active stocks total (fully zakatable)
-    const activeTotal = Array.isArray(state.stockValues?.activeStocks)
-      ? state.stockValues.activeStocks.reduce(
-        (sum: number, stock: ActiveStock) => sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0),
-        0
-      )
-      : 0
-
-    // Get passive investments zakatable amount
-    const passiveZakatable = state.stockValues?.passiveInvestments?.zakatableValue || 0
-
-    // Get dividend total (fully zakatable)
-    const dividendTotal = state.stockValues?.total_dividend_earnings || 0
-
-    // Return total zakatable amount
-    const total = activeTotal + passiveZakatable + dividendTotal
-    return Number.isFinite(total) ? roundCurrency(total) : 0
+    return roundCurrency(stocks.calculateZakatable(state.stockValues, undefined, state.stockHawlMet))
   },
 
   getActiveStocksBreakdown: () => {
@@ -494,89 +458,11 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
 
   getStocksBreakdown: () => {
     const state = get()
-    const total = state.getTotalStocks()
-    const zakatable = state.getTotalZakatableStocks()
-    const zakatDue = roundCurrency(zakatable * ZAKAT_RATE)
-
-    const items: Record<string, {
-      value: number
-      isZakatable: boolean
-      zakatable: number
-      zakatDue: number
-      label: string
-      tooltip: string
-      percentage: number
-    }> = {}
-
-    // Add active trading stocks
-    if (Array.isArray(state.stockValues?.activeStocks) && state.stockValues.activeStocks.length > 0) {
-      items.active_trading = {
-        value: state.stockValues.activeStocks.reduce((sum, stock) =>
-          sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0),
-        isZakatable: state.stockHawlMet,
-        zakatable: state.stockHawlMet ? state.stockValues.activeStocks.reduce((sum, stock) =>
-          sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0) : 0,
-        zakatDue: state.stockHawlMet ? roundCurrency(state.stockValues.activeStocks.reduce((sum, stock) =>
-          sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0) * ZAKAT_RATE) : 0,
-        label: 'Active Trading',
-        tooltip: 'Full market value is zakatable',
-        percentage: total > 0 ? roundCurrency((state.stockValues.activeStocks.reduce((sum, stock) =>
-          sum + (Number.isFinite(stock.marketValue) ? stock.marketValue : 0), 0) / total) * 100) : 0
-      }
-    }
-
-    // Add passive investments (only if they have a non-zero value)
-    if (state.stockValues?.passiveInvestments && state.stockValues.passiveInvestments.marketValue > 0) {
-      const passiveValue = state.stockValues.passiveInvestments.marketValue
-      const passiveZakatable = state.stockValues.passiveInvestments.zakatableValue
-      const method = state.stockValues.passiveInvestments.method
-
-      items.passive_investments = {
-        value: passiveValue,
-        isZakatable: state.stockHawlMet,
-        zakatable: state.stockHawlMet ? passiveZakatable : 0,
-        zakatDue: state.stockHawlMet ? roundCurrency(passiveZakatable * ZAKAT_RATE) : 0,
-        label: `Passive Investments (${method === 'quick' ? '30% Rule' : 'CRI Method'})`,
-        tooltip: method === 'quick'
-          ? '30% of market value is zakatable'
-          : 'Based on company financials',
-        percentage: total > 0 ? roundCurrency((passiveValue / total) * 100) : 0
-      }
-    }
-
-    // Add dividend earnings
-    const dividendValue = state.stockValues?.total_dividend_earnings || 0
-    if (dividendValue > 0) {
-      items.dividends = {
-        value: dividendValue,
-        isZakatable: state.stockHawlMet,
-        zakatable: state.stockHawlMet ? dividendValue : 0,
-        zakatDue: state.stockHawlMet ? roundCurrency(dividendValue * ZAKAT_RATE) : 0,
-        label: 'Dividend Earnings',
-        tooltip: 'Full dividend amount is zakatable',
-        percentage: total > 0 ? roundCurrency((dividendValue / total) * 100) : 0
-      }
-    }
-
-    // Add default item if no stocks at all
-    if (Object.keys(items).length === 0) {
-      items.stocks = {
-        value: 0,
-        isZakatable: false,
-        zakatable: 0,
-        zakatDue: 0,
-        label: 'Stocks',
-        tooltip: 'No stocks added yet',
-        percentage: 0
-      }
-    }
-
-    return {
-      total,
-      zakatable,
-      zakatDue,
-      items
-    }
+    const result = stocks.getBreakdown(state.stockValues, undefined, state.stockHawlMet)
+    const items = Object.fromEntries(Object.entries(result.items).map(([key, item]) => [
+      key, { ...item, percentage: result.total > 0 ? roundCurrency(item.value / result.total * 100) : 0 }
+    ]))
+    return { ...result, items }
   },
 
   updatePassiveInvestments: (
@@ -677,22 +563,5 @@ export const createStocksSlice: StateCreator<ZakatState, [], [], any> = (set, ge
     }
   },
 
-  meetsNisabThreshold: () => {
-    const state = get()
-
-    // Get metal prices from the metals slice
-    const metalPrices = state.metalPrices || { gold: 0, silver: 0 }
-
-    // Calculate nisab thresholds
-    const goldNisab = NISAB.GOLD.GRAMS * metalPrices.gold
-    const silverNisab = NISAB.SILVER.GRAMS * metalPrices.silver
-
-    // Use the lower of the two nisab values
-    const nisabThreshold = Math.min(goldNisab, silverNisab)
-
-    // Get total stock value
-    const totalStockValue = state.getTotalStocks()
-
-    return totalStockValue >= nisabThreshold
-  }
-}) 
+  meetsNisabThreshold: () => get().meetsNisab()
+})

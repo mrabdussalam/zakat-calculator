@@ -1,3 +1,4 @@
+import { DUE_COLUMN, VALUE_COLUMN } from "../constants"
 import { motion } from "framer-motion"
 import { formatCurrency } from "@/lib/utils"
 import { cn } from "@/lib/utils"
@@ -14,11 +15,9 @@ interface AssetDetailsProps {
     isLiability?: boolean
   }>
   currency: string
-  hawlMet: boolean
-  isDebtRow?: boolean
 }
 
-export function AssetDetails({ items, currency, hawlMet, isDebtRow }: AssetDetailsProps) {
+export function AssetDetails({ items, currency }: AssetDetailsProps) {
   return (
     <div className="pl-[58px] pr-2 pb-2 pt-1">
       <motion.div
@@ -57,13 +56,13 @@ export function AssetDetails({ items, currency, hawlMet, isDebtRow }: AssetDetai
               )}
             </div>
             <div className="flex items-center gap-2 sm:gap-4">
-              <span className="w-[100px] sm:w-[140px] text-right text-gray-500">
+              <span className={`${VALUE_COLUMN} text-gray-500`}>
                 {isNegativeValue ? "-" : ""}{formatCurrency(Math.abs(item.value), currency)}
               </span>
-              <span className="hidden sm:block w-[140px] text-right text-gray-500">
+              <span className={`hidden sm:block ${VALUE_COLUMN} text-gray-500`}>
                 {formatCurrency(item.zakatable, currency)}
               </span>
-              <span className="w-[80px] sm:w-[100px] text-right text-gray-500">
+              <span className={`${DUE_COLUMN} text-gray-500`}>
                 {formatCurrency(item.zakatDue, currency)}
               </span>
             </div>
