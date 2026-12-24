@@ -11,7 +11,7 @@ import { memo, useCallback, useEffect, useState } from 'react'
 import { useZakatStore } from '@/store/zakatStore'
 import { formatCurrency, cn } from '@/lib/utils'
 import { InfoIcon } from 'lucide-react'
-import { motion, AnimatePresence, useIsPresent, useMotionValue, useTransform, animate } from 'framer-motion'
+import { motion, useMotionValue, useTransform, animate } from 'framer-motion'
 import {
   TooltipProvider,
   Tooltip,
@@ -23,30 +23,6 @@ import { ExtendedWindow } from '@/types'
 import { CalculatorProps as CommonCalculatorProps } from '@/types/calculator'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
-
-// Animation variants for the slide effect
-const slideAnimation = {
-  initial: {
-    opacity: 0,
-    x: 4,
-  },
-  animate: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      type: "tween",
-      duration: 0.2,
-      ease: [0.4, 0.0, 0.2, 1]
-    }
-  },
-  exit: {
-    opacity: 0,
-    x: -4,
-    transition: {
-      duration: 0.1
-    }
-  }
-}
 
 // Add Nisab constants
 const NISAB = {
@@ -327,27 +303,14 @@ export function Calculator({
     }
   }
 
+  // The form is replaced in the same render as the heading above it. Waiting for the
+  // previous form to animate out left it visible under the new heading.
   return (
-    <AnimatePresence mode="wait">
-      <CalculatorPanel key={selectedAsset}>{renderCalculator()}</CalculatorPanel>
-    </AnimatePresence>
-  )
-}
-
-// Keep the original enter and exit motion. An outgoing panel must stop accepting
-// input as soon as the heading switches to another calculator.
-function CalculatorPanel({ children }: { children: React.ReactNode }) {
-  const present = useIsPresent()
-  return (
-    <motion.div
-      inert={!present}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      variants={slideAnimation}
-      className="w-full max-w-full overflow-hidden"
+    <div
+      key={selectedAsset}
+      className="w-full max-w-full overflow-hidden animate-in fade-in-0 slide-in-from-right-1 duration-200"
     >
-      {children}
-    </motion.div>
+      {renderCalculator()}
+    </div>
   )
 }
