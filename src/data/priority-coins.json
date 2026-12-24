@@ -240,6 +240,7 @@
   "XEC": {"id": "ecash", "name": "eCash"},
   "XLM": {"id": "stellar", "name": "Stellar"},
   "XMR": {"id": "monero", "name": "Monero"},
+  "XNO": {"id": "nano", "name": "Nano"},
   "XPL": {"id": "plasma", "name": "Plasma"},
   "XRP": {"id": "ripple", "name": "XRP"},
   "XTZ": {"id": "tezos", "name": "Tezos"},

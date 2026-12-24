@@ -154,7 +154,7 @@ test('the batch endpoint reuses provider quotes and isolates unsupported symbols
 })
 
 test.each([
-  ['LINK', 'chainlink'], ['USDC', 'usd-coin'], ['SHIB', 'shiba-inu'], ['AVAX', 'avalanche-2']
+  ['LINK', 'chainlink'], ['USDC', 'usd-coin'], ['SHIB', 'shiba-inu'], ['AVAX', 'avalanche-2'], ['XNO', 'nano']
 ])('resolves %s to the intended CoinGecko ID instead of a collision', async (symbol, id) => {
   const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response({ [id]: { usd: 1.01 } }))
   const result = await (await crypto(request('symbol=' + symbol))).json()
