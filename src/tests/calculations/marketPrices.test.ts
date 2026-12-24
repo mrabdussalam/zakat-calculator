@@ -154,7 +154,7 @@ test('the batch endpoint reuses provider quotes and isolates unsupported symbols
 })
 
 test.each([
-  ['LINK', 'chainlink'], ['USDC', 'usd-coin'], ['SHIB', 'shiba-inu'], ['AVAX', 'avalanche-2']
+  ['LINK', 'chainlink'], ['USDC', 'usd-coin'], ['SHIB', 'shiba-inu'], ['AVAX', 'avalanche-2'], ['XNO', 'nano']
 ])('resolves %s to the intended CoinGecko ID instead of a collision', async (symbol, id) => {
   const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response({ [id]: { usd: 1.01 } }))
   const result = await (await crypto(request('symbol=' + symbol))).json()
@@ -211,6 +211,21 @@ test('explicit refresh bypasses the crypto quote cache and can use Coinbase for 
     expect(await (await GET(request('symbol=LTC&refresh=true'))).json()).toMatchObject({ source: 'coinbase', price: 42.2 })
     expect(fetch).toHaveBeenCalledTimes(3)
   })
+})
+
+test('Xetra listings are searchable and priced in euros', async () => {
+  const search = (await import('@/app/api/search/stocks/route')).GET
+  jest.spyOn(global, 'fetch').mockImplementation(url => {
+    const path = String(url)
+    if (path.includes('api.stockanalysis.com/api/search')) return response({ data: [
+      { s: 'etr/VOW3', t: 'sy', st: 's', n: 'Volkswagen AG' }
+    ] })
+    if (path.includes('/quote/etr/VOW3/')) return Promise.resolve(new Response(
+      'exchange_symbol:"ETR:VOW3",quote:{p:101.35,ts:1797838252000,uid:"ETR-VOW3"},curr:{main:"EUR",price:"EUR"}'))
+    return Promise.resolve(new Response(null, { status: 429 }))
+  })
+  expect(await (await search(request('q=Volkswagen'))).json()).toMatchObject([{ symbol: 'VOW3.DE', exchange: 'ETR' }])
+  expect(await (await stocks(request('symbol=VOW3.DE&currency=EUR'))).json()).toMatchObject({ price: 101.35, currency: 'EUR' })
 })
 
 test('US class aliases, foreign listing search and exact delayed listing identity', async () => {

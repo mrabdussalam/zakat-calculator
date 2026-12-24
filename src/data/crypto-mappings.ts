@@ -17,6 +17,7 @@ import priorityCoins from './priority-coins.json'
 
 // CoinGecko's coin list contains duplicate symbols. Prefer the highest-ranked
 // listing for each symbol in its top 250 by market cap on 2026-12-21 UTC.
+// XNO is outside that list: Nano shares its symbol with Xeno Token.
 export const priority: Record<string, { id: string; name: string }> = priorityCoins
 export const SYMBOL_TO_ID: Record<string, string> = {
     ...coinList,

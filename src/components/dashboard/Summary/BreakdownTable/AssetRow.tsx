@@ -3,6 +3,7 @@ import { formatCurrency } from "@/lib/utils"
 import { ChevronDown, ChevronRight, Info } from "lucide-react"
 import { AssetBreakdown } from "../types"
 import { AssetDetails } from "./AssetDetails"
+import { ZakatableLine } from "./ZakatableLine"
 import { cn } from "@/lib/utils"
 import { ASSET_COLORS } from "@/config/colors"
 import { motion, AnimatePresence } from "framer-motion"
@@ -137,6 +138,7 @@ export function AssetRow({
             </span>
           </div>
         </div>
+        {total !== 0 && <ZakatableLine amount={displayZakatableAmount} currency={currency} className="pl-8" />}
       </div>
 
       <AnimatePresence>

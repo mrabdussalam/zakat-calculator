@@ -35,7 +35,7 @@ export async function nasdaqQuote(symbol: string): Promise<StockQuote | null> {
 const exchanges = [
   ['NSE', 'NS', 'INR'], ['BOM', 'BO', 'INR'], ['PSX', 'KA', 'PKR'],
   ['TADAWUL', 'SR', 'SAR'], ['TSX', 'TO', 'CAD'], ['TYO', 'T', 'JPY'],
-  ['ASX', 'AX', 'AUD'], ['HKG', 'HK', 'HKD'], ['XETR', 'DE', 'EUR'],
+  ['ASX', 'AX', 'AUD'], ['HKG', 'HK', 'HKD'], ['ETR', 'DE', 'EUR'],
   ['DFM', 'DU', 'AED'], ['QSE', 'QA', 'QAR'], ['LON', 'L', 'GBP']
 ] as const
 

@@ -16,29 +16,6 @@ import { useCalculatorReset } from '@/hooks/useCalculatorReset'
 
 type RealEstateErrors = Record<string, string | undefined>
 
-const PROPERTY_TYPE_INFO = {
-  rental: {
-    title: 'Rental Property',
-    description: 'Net rental income is zakatable after expenses',
-    tooltip: 'Calculate Zakat on net rental income (income minus expenses) if Hawl is met'
-  },
-  primary: {
-    title: 'Primary Residence',
-    description: 'Personal residence is exempt from Zakat',
-    tooltip: 'Primary residence for personal use is not subject to Zakat'
-  },
-  sale: {
-    title: 'Property for Sale',
-    description: 'Property intended for sale is zakatable',
-    tooltip: 'Full market value is zakatable if property is actively for sale and Hawl is met'
-  },
-  vacant: {
-    title: 'Vacant Land',
-    description: 'Zakatable if intended for sale',
-    tooltip: 'Land value is zakatable if intended for sale and Hawl requirement is met'
-  }
-} as const
-
 export function RealEstateCalculator({
   currency,
   onUpdateValues,
