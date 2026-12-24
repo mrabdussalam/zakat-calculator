@@ -1,5 +1,10 @@
 # Change log
 
+## 2026-12-24 · Real Estate amounts and Russian number formats
+
+- Real Estate fields and Active Trading's manual price now use the shared amount input. Before, a pasted `1,000` was read as 1, a typed decimal point was dropped (`1500.75` became 150075) and `$1,000` was ignored while the old value stayed in the totals.
+- Amounts follow the selected language. In Russian, thousands are grouped with spaces and a comma is the decimal mark (`1 000,50`, `1,5`), and a trailing currency sign is accepted (`1 000 ₽`). In English, `1,500` stays 1500, spaced thousands (`1 000`) and `1 000,50` are also accepted, and ambiguous forms such as `1 000,000` are rejected with a message.
+
 ## 2026-12-21 · Calculator corrections and contextual Help
 
 - Restored the original dashboard proportions, side-by-side totals, retirement fields, card styles, gold purity choices, tab transitions and weight-conversion highlights. The summary no longer displays the AI explainer. The expanded Help panel contains the question input and compact reference links.
