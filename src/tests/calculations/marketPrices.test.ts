@@ -171,7 +171,7 @@ test('when both providers fail a previously fetched quote keeps its original dat
   const fetch = jest.spyOn(global, 'fetch').mockImplementationOnce(() =>
     response({ litecoin: { usd: 78.912, last_updated_at: 1780000100 } }))
   const quote = await (await crypto(request('symbol=LTC'))).json()
-  jest.spyOn(Date, 'now').mockReturnValue(now + 31_000)
+  jest.spyOn(Date, 'now').mockReturnValue(now + 301_000)
   fetch.mockRejectedValue(new Error('offline'))
   const retained = await (await crypto(request('symbol=LTC'))).json()
   expect(retained).toMatchObject({ price: 78.912, isFallback: true, lastUpdated: quote.lastUpdated })
@@ -209,7 +209,7 @@ test('explicit refresh bypasses the crypto quote cache and can use Coinbase for 
   await jest.isolateModulesAsync(async () => {
     const { GET } = await import('@/app/api/prices/crypto/route')
     expect((await (await GET(request('symbol=LTC'))).json()).price).toBe(40)
-    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
     expect(await (await GET(request('symbol=LTC&refresh=true'))).json()).toMatchObject({ source: 'coinbase', price: 42.2 })
     expect(fetch).toHaveBeenCalledTimes(3)
   })
@@ -227,7 +227,7 @@ test('one CoinGecko call prices a whole portfolio, including when it is refreshe
     // OM is outside the well-known list, so it needs one more call and joins later batches.
     expect(await price('symbol=OM')).toBe(0.07)
     expect(fetch).toHaveBeenCalledTimes(2)
-    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
     for (const symbol of ['SUI', 'AAVE', 'OM']) await price(`symbol=${symbol}&refresh=true`)
     expect(fetch).toHaveBeenCalledTimes(3)
   })
@@ -240,13 +240,13 @@ test('a CoinGecko rate limit pauses further calls and keeps the prices already f
   await jest.isolateModulesAsync(async () => {
     const { GET } = await import('@/app/api/prices/crypto/route')
     await GET(request('symbol=SUI'))
-    now.mockReturnValue(start + 31_000)
+    now.mockReturnValue(start + 61_000)
     fetch.mockImplementation(() => Promise.resolve(new Response(null, { status: 429 })))
     for (let i = 0; i < 3; i++) {
-      expect(await (await GET(request('symbol=SUI'))).json()).toMatchObject({ price: 3.5, isFallback: true })
+      expect(await (await GET(request('symbol=SUI'))).json()).toMatchObject({ price: 3.5, isFallback: false })
     }
     expect(fetch).toHaveBeenCalledTimes(2)
-    now.mockReturnValue(start + 92_000)
+    now.mockReturnValue(start + 122_000)
     fetch.mockImplementation(() => response({ sui: { usd: 3.6 } }))
     expect(await (await GET(request('symbol=SUI'))).json()).toMatchObject({ price: 3.6, isFallback: false })
   })

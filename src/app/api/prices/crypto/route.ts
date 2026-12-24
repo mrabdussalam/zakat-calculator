@@ -19,8 +19,9 @@ const coinbasePairs = new Set([...Object.keys(DEFAULT_MAPPINGS), 'LINK', 'USDC',
 
 async function getQuote(symbol: string, id: string, refresh: boolean) {
   const cached = prices.get(id)
-  // Refreshing a portfolio asks for one coin after another, so a refresh reuses a batch that just arrived.
-  if (cached && Date.now() - cached.fetched < (refresh ? 10_000 : 30_000)) return cached.quote
+  const age = cached ? Date.now() - cached.fetched : Infinity
+  // Refreshing a portfolio asks for one coin after another, so a refresh also reuses a recent batch.
+  if (cached && age < (refresh ? 30_000 : 60_000)) return cached.quote
   const existing = pending.get(id)
   if (existing) return existing
   const request = fetchQuote(symbol, id).then(quote => {
@@ -28,6 +29,8 @@ async function getQuote(symbol: string, id: string, refresh: boolean) {
       prices.set(id, { quote, fetched: Date.now() })
       return quote
     }
+    // Right after a rate limit, a price from the last few minutes is still current, not a backup.
+    if (cached && age < 300_000) return cached.quote
     if (cached && (!quote || Date.parse(cached.quote.lastUpdated) > Date.parse(quote.lastUpdated))) {
       return { ...cached.quote, source: 'fallback' }
     }
