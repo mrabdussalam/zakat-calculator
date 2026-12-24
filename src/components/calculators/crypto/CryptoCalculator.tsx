@@ -11,6 +11,7 @@ import { FAQ } from '@/components/ui/faq'
 import { motion, AnimatePresence } from 'framer-motion'
 import { RefreshIcon } from '@/components/ui/icons/refresh'
 import { cn, formatCurrency as formatCurrencyBase } from '@/lib/utils'
+import { formatUnitPrice } from '@/lib/utils/currency'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import { Loader2, Trash2 } from 'lucide-react'
 import { Info } from 'lucide-react'
@@ -332,12 +333,7 @@ export function CryptoCalculator({
                     </div>
                     <p className="text-xs text-gray-500">
                       {coin.name && <span className="block font-medium text-gray-700">{coin.name}</span>}
-                      {coin.quantity.toLocaleString(undefined, { maximumFractionDigits: 12 })} × {new Intl.NumberFormat(undefined, {
-                        style: 'currency',
-                        currency: coin.currency || currency,
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 10
-                      }).format(coin.currentPrice)}
+                      {coin.quantity.toLocaleString(undefined, { maximumFractionDigits: 12 })} × {formatUnitPrice(coin.currentPrice, coin.currency || currency)}
                       {coin.isFallback && <span className="block text-amber-700">Backup price{coin.lastUpdated && ' from ' + new Date(coin.lastUpdated).toLocaleDateString()}</span>}
                     </p>
                   </div>

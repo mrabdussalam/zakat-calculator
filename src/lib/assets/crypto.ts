@@ -7,7 +7,7 @@
  * - Applies standard 2.5% Zakat rate on zakatable amounts
  */
 import { AssetType, AssetBreakdown, ZAKAT_RATE, safeCalculate } from './types'
-import { sumAmounts } from '../utils/currency'
+import { formatUnitPrice, sumAmounts } from '../utils/currency'
 import { CryptoValues } from '@/store/types'
 
 export const crypto: AssetType = {
@@ -97,10 +97,7 @@ export const crypto: AssetType = {
           zakatable: itemZakatable,
           zakatDue: itemZakatDue,
           label: `${symbol} (${data.quantity} coins)`,
-          tooltip: `${data.quantity} ${symbol} at ${data.currentPrice.toLocaleString('en-US', {
-            style: 'currency',
-            currency, maximumFractionDigits: 10
-          })} each`,
+          tooltip: `${data.quantity} ${symbol} at ${formatUnitPrice(data.currentPrice, currency)} each`,
           percentage: total > 0 ? (data.marketValue / total) * 100 : 0
         }
       })
