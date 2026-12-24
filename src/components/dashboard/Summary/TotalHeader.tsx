@@ -46,6 +46,7 @@ interface TotalHeaderProps {
   totalAssets: number
   breakdown: {
     combined: {
+      zakatableValue: number
       zakatDue: number
     }
   }
@@ -76,6 +77,9 @@ export function TotalHeader({ totalAssets, breakdown, nisabStatus, currency }: T
             >
               {formatCurrency(totalAssets, currency)}
             </motion.span>
+          </div>
+          <div className="text-xs sm:text-sm text-gray-500">
+            {t('tableHeaders.zakatableAmount')}: {formatCurrency(breakdown.combined.zakatableValue, currency)}
           </div>
         </div>
         <div>

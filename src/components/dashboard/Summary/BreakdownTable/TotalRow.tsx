@@ -3,6 +3,7 @@
 import { DUE_COLUMN, VALUE_COLUMN } from "../constants"
 import { formatCurrency } from "@/lib/utils"
 import { useTranslations } from 'next-intl'
+import { ZakatableLine } from './ZakatableLine'
 
 interface TotalRowProps {
   totalAssets: number
@@ -30,6 +31,7 @@ export function TotalRow({ totalAssets, zakatableValue, zakatDue, currency }: To
           </span>
         </div>
       </div>
+      <ZakatableLine amount={zakatableValue} currency={currency} />
     </div>
   )
 }
