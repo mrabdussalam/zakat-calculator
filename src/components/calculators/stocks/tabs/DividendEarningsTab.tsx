@@ -12,6 +12,7 @@ import {
 import { StockValues } from '@/lib/assets/stocks'
 import { Button } from '@/components/ui/button'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 
 const DIVIDEND_FIELDS = [
   {
@@ -38,7 +39,7 @@ export function DividendEarningsTab({
       <FAQ
         title="Dividend Earnings"
         description="Enter the total amount of dividends you received from all investments this year. This can be found in your brokerage statement under 'Dividend Income' or 'Earnings Summary'."
-        topic="dividend"
+        items={ASSET_FAQS.stocks.dividend}
         defaultOpen={false}
       />
 

@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
 import { evaluateExpression } from '@/lib/amount'
+import { useLocale } from '@/i18n/LocaleProvider'
 import { Input, type InputProps } from './input'
 
 type AmountProps = Omit<InputProps, 'onChange' | 'value' | 'type'> & {
@@ -18,13 +19,14 @@ type AmountProps = Omit<InputProps, 'onChange' | 'value' | 'type'> & {
 export function AmountInput({ id, value, onAmount, kind, maximum, showZero, onBlur, ...props }: AmountProps) {
   const [draft, setDraft] = useState<string>()
   const [message, setMessage] = useState('')
+  const { locale } = useLocale()
   const reset = useCallback(() => { setDraft(undefined); setMessage('') }, [])
   useCalculatorReset(true, reset)
   function input(raw: string) {
     setDraft(raw)
     let amount = 0
     try {
-      amount = evaluateExpression(raw, kind)
+      amount = evaluateExpression(raw, kind, locale)
       if (maximum !== undefined && amount > maximum) throw new Error('This value is too large.')
       setMessage('')
     } catch (error) {

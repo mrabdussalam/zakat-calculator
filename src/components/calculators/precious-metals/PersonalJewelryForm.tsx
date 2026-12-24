@@ -6,6 +6,7 @@ import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { CalculatorNav } from '@/components/ui/calculator-nav'
 import { cn, formatCurrency as formatCurrencyBase } from '@/lib/utils'
 import { WEIGHT_UNITS, weightText, type WeightUnit } from '@/lib/utils/units'
@@ -141,7 +142,7 @@ export function PersonalJewelryForm({ currency, onCalculatorChange, onOpenSummar
               <FAQ
                 title="Personal Jewelry"
                 description={`Enter the weight of your personal jewelry in ${WEIGHT_UNITS[selectedUnit].label.toLowerCase()}. Include all gold and silver items worn for personal use.`}
-                topic="metals"
+                items={ASSET_FAQS.metals}
                 defaultOpen={false}
               />
 

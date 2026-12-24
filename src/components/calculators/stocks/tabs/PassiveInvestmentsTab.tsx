@@ -12,6 +12,7 @@
 'use client'
 
 import { Input } from '@/components/ui/form/input'
+import { useLocale } from '@/i18n/LocaleProvider'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import {
@@ -28,6 +29,7 @@ import { cn, evaluateExpression } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { debounce } from 'lodash'
 import { CheckIcon } from '@radix-ui/react-icons'
 import { BrokerInfo } from '@/components/ui/broker-info'
@@ -269,6 +271,7 @@ export function PassiveInvestmentsTab({
   updatePassiveInvestments,
   passiveInvestments
 }: PassiveInvestmentsTabProps) {
+  const { locale } = useLocale()
   // Add state validation on initialization with error logging
   const validatedState = useMemo(() => {
     try {
@@ -424,7 +427,7 @@ export function PassiveInvestmentsTab({
 
     let value = 0
     try {
-      value = evaluateExpression(inputValue)
+      value = evaluateExpression(inputValue, 'money', locale)
       const error = validateNumericInput(value, MAX_PRICE_VALUE)
       if (inputValue && error) throw new Error(error)
       setErrors(prev => prev.filter(e => e.field !== fieldId))
@@ -438,7 +441,7 @@ export function PassiveInvestmentsTab({
     } else {
       onValueChange(fieldId, { target: { value: String(value) } } as React.ChangeEvent<HTMLInputElement>)
     }
-  }, [onValueChange, validateNumericInput])
+  }, [onValueChange, validateNumericInput, locale])
 
   // Debounced update function
   const debouncedUpdate = useMemo(
@@ -705,7 +708,7 @@ export function PassiveInvestmentsTab({
           <FAQ
             title="Passive Investments"
             description="Passive investments are held for the long term. Zakat on these assets is calculated differently than on active investments."
-            topic="passive"
+            items={ASSET_FAQS.stocks.passive}
             defaultOpen={false}
             className="relative z-10"
           />

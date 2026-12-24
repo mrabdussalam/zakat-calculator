@@ -1,8 +1,9 @@
 'use client'
 
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/form/label'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { cn } from '@/lib/utils'
@@ -13,7 +14,7 @@ export interface VacantLandTabProps {
   errors: Record<string, string | undefined>
   onValueChange: (
     fieldId: keyof RealEstateValues,
-    event: React.ChangeEvent<HTMLInputElement>
+    amount: number
   ) => void
   onToggleChange: (
     fieldId: keyof RealEstateValues,
@@ -39,7 +40,7 @@ export function VacantLandTab({
           <FAQ
             title="Vacant Land"
             description="Zakat is due on vacant land when it is sold or if it was purchased with the intention of resale."
-            topic="vacant"
+            items={ASSET_FAQS.realestate.vacant}
             defaultOpen={false}
           />
         </div>
@@ -70,14 +71,11 @@ export function VacantLandTab({
                 <div className="absolute inset-y-0 left-3 flex items-center">
                   <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                 </div>
-                <Input
+                <AmountInput
                   id="sale_price"
-                  type="text"
-                  inputMode="decimal"
-                  pattern="[\d+\-*/.() ]*"
                   className="pl-16 text-sm bg-white"
-                  value={values.sale_price || ''}
-                  onChange={(e) => onValueChange('sale_price', e)}
+                  value={values.sale_price || 0}
+                  onAmount={amount => onValueChange('sale_price', amount)}
                   placeholder="Enter sale price"
                   error={errors.sale_price}
                 />
@@ -96,14 +94,11 @@ export function VacantLandTab({
                 <div className="absolute inset-y-0 left-3 flex items-center">
                   <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                 </div>
-                <Input
+                <AmountInput
                   id="vacant_land_value"
-                  type="text"
-                  inputMode="decimal"
-                  pattern="[\d+\-*/.() ]*"
                   className="pl-16 text-sm bg-white"
-                  value={values.vacant_land_value || ''}
-                  onChange={(e) => onValueChange('vacant_land_value', e)}
+                  value={values.vacant_land_value || 0}
+                  onAmount={amount => onValueChange('vacant_land_value', amount)}
                   placeholder="Enter current market value"
                   error={errors.vacant_land_value}
                 />

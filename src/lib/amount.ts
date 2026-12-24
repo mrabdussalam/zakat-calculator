@@ -1,6 +1,45 @@
 // Parse only decimal amounts and arithmetic. Never delete unknown characters
 // (for example, interpreting "1e3" as "13" changes the user's balance).
-export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'money'): number {
+const SPACES = ' \u00A0\u202F'
+
+// Read one unsigned number at the start of text. Thousands are grouped in
+// threes with one kind of separator. English: commas or spaces, decimal point
+// (a decimal comma is accepted only after space groups, as in "1 000,50").
+// Russian: spaces only, and a decimal point or comma ("1 000,50", "1,5").
+function readNumber(text: string, decimalComma: boolean): { value: number, length: number } | null {
+  const whole = /^\d+/.exec(text)?.[0]
+  if (!whole) {
+    const fraction = (decimalComma ? /^[.,]\d+/ : /^\.\d+/).exec(text)?.[0]
+    return fraction ? { value: Number('0.' + fraction.slice(1)), length: fraction.length } : null
+  }
+  let digits = whole
+  let i = whole.length
+  let separator: string | undefined
+  if (whole.length <= 3) {
+    while (true) {
+      const char = text[i]
+      const allowed = separator ? char === separator : SPACES.includes(char) || (char === ',' && !decimalComma)
+      if (!char || !allowed || !/^\d{3}(?!\d)/.test(text.slice(i + 1))) break
+      separator = char
+      digits += text.slice(i + 1, i + 4)
+      i += 4
+    }
+  }
+  // In English, "1 000,50" has cents but "1 000,000" is ambiguous, so a
+  // decimal comma there takes one or two digits.
+  const commaPattern = decimalComma ? /^,\d+/ : /^,\d{1,2}(?!\d)/
+  const commaFraction = text[i] === ',' && (decimalComma || (separator !== undefined && separator !== ',')) &&
+    commaPattern.test(text.slice(i))
+  if (text[i] === '.' || commaFraction) {
+    const fraction = (commaFraction ? commaPattern : /^\.\d*/).exec(text.slice(i))?.[0] ?? ''
+    digits += '.' + fraction.slice(1)
+    i += fraction.length
+  }
+  return { value: Number(digits), length: i }
+}
+
+// locale 'ru' reads a comma as the decimal mark, so "1,5" is 1.5.
+export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'money', locale = 'en'): number {
   const source = input.trim()
   if (!source) return 0
   const invalid = 'Enter a number or use +, −, ×, ÷ and parentheses.'
@@ -33,10 +72,13 @@ export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'mo
       pos++
       peek()
     }
-    const match = /^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)/.exec(source.slice(pos))
-    if (!match) throw new Error(invalid)
-    pos += match[0].length
-    return checked(Number(match[0].replace(/,/g, '')))
+    const number = readNumber(source.slice(pos), locale === 'ru')
+    if (!number) throw new Error(invalid)
+    pos += number.length
+    // A currency sign may also follow the number, as in "1 000 ₽" or "100 €".
+    const after = peek()
+    if (kind === 'money' && after && /\p{Sc}/u.test(after)) pos++
+    return checked(number.value)
   }
   function product(): number {
     let value = factor()

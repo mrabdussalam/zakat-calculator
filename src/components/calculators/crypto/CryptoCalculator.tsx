@@ -207,7 +207,20 @@ export function CryptoCalculator({
       <FAQ
         title="Crypto"
         description="Enter your cryptocurrency holdings to calculate Zakat."
-        topic="crypto"
+        items={[
+          {
+            question: "How is cryptocurrency Zakat calculated?",
+            answer: "Cryptocurrency Zakat is calculated at 2.5% of the total market value when Hawl is met."
+          },
+          {
+            question: "What cryptocurrencies are supported?",
+            answer: "We support major cryptocurrencies including Bitcoin (BTC), Ethereum (ETH), and others. Enter the symbol to check if it's supported."
+          },
+          {
+            question: "How are prices updated?",
+            answer: "Prices are fetched from reliable cryptocurrency exchanges and can be manually refreshed using the 'Refresh Prices' button."
+          }
+        ]}
         defaultOpen={false}
       />
 

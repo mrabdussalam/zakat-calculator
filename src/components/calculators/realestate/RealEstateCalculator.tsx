@@ -48,7 +48,6 @@ export function RealEstateCalculator({
   initialValues = {},
   initialHawlMet = true
 }: CalculatorProps) {
-  const [isLoading, setIsLoading] = useState(false)
   const [isPropertyForSaleActive, setIsPropertyForSaleActive] = useState(false);
   const [isVacantLandSold, setIsVacantLandSold] = useState(false);
 
@@ -98,20 +97,11 @@ export function RealEstateCalculator({
 
   useCalculatorReset(isHydrated, handleStoreReset)
 
-  const handleValueChange = (
-    fieldId: keyof RealEstateValues,
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setIsLoading(true)
-    try {
-      const value = event.target.value === '' ? 0 : parseFloat(event.target.value)
-      if (!isNaN(value)) {
-        setRealEstateValue(fieldId, value)
-        validateRealEstateValues()
-      }
-    } finally {
-      setIsLoading(false)
-    }
+  // Amounts arrive already parsed by AmountInput (commas, currency symbols,
+  // decimals and arithmetic). An invalid entry arrives as 0 and is excluded.
+  const handleValueChange = (fieldId: keyof RealEstateValues, amount: number) => {
+    setRealEstateValue(fieldId, amount)
+    validateRealEstateValues()
   }
 
   const handleToggleChange = (

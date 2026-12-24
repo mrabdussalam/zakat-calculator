@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import { Check, ChevronDown, Search, Trash2 } from 'lucide-react'
@@ -32,6 +33,7 @@ import {
 import { cn } from '@/lib/utils'
 import { StockValues, StockHolding } from '@/lib/assets/stocks'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RefreshIcon } from '@/components/ui/icons/refresh'
 
@@ -103,7 +105,7 @@ export function ActiveTradingTab({
 }: ActiveTradingTabProps) {
   const sharesInputRef = useRef<HTMLInputElement>(null)
   const [selectedIndex, setSelectedIndex] = useState(-1)
-  const [manualPrice, setManualPrice] = useState('')
+  const [manualPrice, setManualPrice] = useState(0)
   const [searchResults, setSearchResults] = useState<StockSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [open, setOpen] = useState(false)
@@ -161,17 +163,16 @@ export function ActiveTradingTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const price = parseFloat(manualPrice)
-    if (!isNaN(price) && price > 0) {
-      await onAddStock(e, price)
+    if (manualPrice > 0) {
+      await onAddStock(e, manualPrice)
     } else {
       await onAddStock(e)
     }
-    setManualPrice('')
+    setManualPrice(0)
   }
 
   const handleStockSelect = (symbol: string) => {
-    setManualPrice('')
+    setManualPrice(0)
     setNewTicker(symbol)
     setOpen(false)
     // Focus the shares input after a brief delay to ensure the popover has closed
@@ -187,7 +188,7 @@ export function ActiveTradingTab({
           <FAQ
             title="Active Trading"
             description="Enter details for stocks that you actively trade (buy and sell frequently for profit)."
-            topic="active"
+            items={ASSET_FAQS.stocks.active}
             defaultOpen={false}
           />
         </div>
@@ -323,13 +324,10 @@ export function ActiveTradingTab({
                   <div className="absolute inset-y-0 left-3 flex items-center">
                     <span className="text-sm font-medium text-gray-900">{currency}</span>
                   </div>
-                  <Input
+                  <AmountInput
                     id="manual-price"
-                    type="number"
-                    min="0"
-                    step="any"
                     value={manualPrice}
-                    onChange={e => setManualPrice(e.target.value)}
+                    onAmount={setManualPrice}
                     placeholder="Enter price per share"
                     className="pl-12"
                   />
