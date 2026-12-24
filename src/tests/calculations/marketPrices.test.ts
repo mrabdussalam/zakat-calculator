@@ -6,6 +6,7 @@ import { GET as crypto } from '@/app/api/prices/crypto/route'
 import { FALLBACK_METAL_DATE } from '@/lib/constants/metals'
 import { FALLBACK_CRYPTO_DATES } from '@/lib/constants/crypto'
 import { clearStockPriceCache, getStockPrice } from '@/lib/api/stocks'
+import { readQuantity } from '@/lib/amount'
 import { formatUnitPrice } from '@/lib/utils/currency'
 import { useZakatStore } from '@/store/zakatStore'
 
@@ -199,6 +200,20 @@ test('BTC lots refresh together but removing one keeps the other quantity', asyn
   initial.removeCoin('BTC', 1)
   expect(initial.getTotalCrypto()).toBe(4553.8)
   expect(useZakatStore.getState().cryptoValues.coins.map(c => c.quantity)).toEqual([0.1])
+})
+
+test('typed quantities reach the coin and share totals unchanged', async () => {
+  jest.spyOn(global, 'fetch').mockImplementation(() => response({ symbol: 'BTC', currency: 'USD', price: 50000, lastUpdated }))
+  await initial.addCoin('BTC', readQuantity('0,5', 'ru').amount)
+  await initial.addCoin('BTC', readQuantity('0.00012345').amount)
+  expect(useZakatStore.getState().cryptoValues.coins.map(c => c.quantity)).toEqual([0.5, 0.00012345])
+  expect(initial.getTotalCrypto()).toBe(25006.17)
+  await initial.addActiveStock('AAPL', readQuantity('1,5', 'ru').amount, 200)
+  await initial.addActiveStock('AAPL', readQuantity('1,000').amount, 200)
+  expect(initial.getTotalStocks()).toBe(200300)
+  // An unreadable quantity has no amount, and the store refuses to add it.
+  await expect(initial.addCoin('BTC', readQuantity('0,5').amount)).rejects.toThrow('positive quantity')
+  await expect(initial.addActiveStock('AAPL', readQuantity('1,5').amount, 200)).rejects.toThrow('Invalid')
 })
 
 test('explicit refresh bypasses the crypto quote cache and can use Coinbase for LTC', async () => {

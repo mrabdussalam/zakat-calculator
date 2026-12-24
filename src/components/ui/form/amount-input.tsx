@@ -2,14 +2,14 @@
 
 import { useCallback, useState } from 'react'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
-import { evaluateExpression } from '@/lib/amount'
+import { evaluateExpression, type AmountKind } from '@/lib/amount'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { Input, type InputProps } from './input'
 
 type AmountProps = Omit<InputProps, 'onChange' | 'value' | 'type'> & {
   value: number
   onAmount: (amount: number) => void
-  kind?: 'money' | 'weight'
+  kind?: AmountKind
   maximum?: number
   showZero?: boolean
 }
