@@ -1,7 +1,6 @@
 'use client'
 
-import * as React from "react"
-import { Input } from "@/components/ui/form/input"
+import { AmountInput } from "@/components/ui/form/amount-input"
 import { Label } from "@/components/ui/form/label"
 import { FAQ } from '@/components/ui/faq'
 import { RealEstateValues } from "@/store/modules/realEstate"
@@ -13,7 +12,7 @@ export interface RentalPropertyTabProps {
   currency: string
   onValueChange: (
     fieldId: keyof RealEstateValues,
-    event: React.ChangeEvent<HTMLInputElement>
+    amount: number
   ) => void
 }
 
@@ -23,13 +22,6 @@ export function RentalPropertyTab({
   currency,
   onValueChange
 }: RentalPropertyTabProps) {
-  const handleChange = (
-    fieldId: keyof Pick<RealEstateValues, 'rental_income' | 'rental_expenses'>,
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    onValueChange(fieldId, event)
-  }
-
   return (
     <div className="pt-6">
       <div className="space-y-6">
@@ -50,16 +42,11 @@ export function RentalPropertyTab({
                 <div className="absolute inset-y-0 left-3 flex items-center">
                   <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                 </div>
-                <Input
+                <AmountInput
                   id="rental_income"
-                  type="text"
-                  inputMode="decimal"
-                  pattern="[\d+\-*/.() ]*"
                   className="pl-16 text-sm bg-white"
-                  value={values.rental_income || ''}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => 
-                    handleChange('rental_income', event)
-                  }
+                  value={values.rental_income || 0}
+                  onAmount={amount => onValueChange('rental_income', amount)}
                   placeholder="Enter annual rental income"
                   error={errors.rental_income}
                 />
@@ -75,16 +62,11 @@ export function RentalPropertyTab({
                 <div className="absolute inset-y-0 left-3 flex items-center">
                   <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                 </div>
-                <Input
+                <AmountInput
                   id="rental_expenses"
-                  type="text"
-                  inputMode="decimal"
-                  pattern="[\d+\-*/.() ]*"
                   className="pl-16 text-sm bg-white"
-                  value={values.rental_expenses || ''}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => 
-                    handleChange('rental_expenses', event)
-                  }
+                  value={values.rental_expenses || 0}
+                  onAmount={amount => onValueChange('rental_expenses', amount)}
                   placeholder="Enter annual expenses"
                   error={errors.rental_expenses}
                 />

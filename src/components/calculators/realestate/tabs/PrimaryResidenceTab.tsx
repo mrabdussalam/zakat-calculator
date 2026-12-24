@@ -1,6 +1,6 @@
 'use client'
 
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/form/label'
 import { RealEstateValues } from '@/store/modules/realEstate'
 import { Alert } from '@/components/ui/alert'
@@ -12,7 +12,7 @@ export interface PrimaryResidenceTabProps {
   currency: string
   onValueChange: (
     fieldId: keyof RealEstateValues,
-    event: React.ChangeEvent<HTMLInputElement>
+    amount: number
   ) => void
 }
 
@@ -41,14 +41,11 @@ export function PrimaryResidenceTab({
               <div className="absolute inset-y-0 left-3 flex items-center">
                 <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
               </div>
-              <Input
+              <AmountInput
                 id="primary_residence_value"
-                type="text"
-                inputMode="decimal"
-                pattern="[\d+\-*/.() ]*"
                 className="pl-16 text-sm bg-white"
-                value={values.primary_residence_value || ''}
-                onChange={(e) => onValueChange('primary_residence_value', e)}
+                value={values.primary_residence_value || 0}
+                onAmount={amount => onValueChange('primary_residence_value', amount)}
                 placeholder="Enter property value (for record only)"
                 error={errors.primary_residence_value}
               />

@@ -1,6 +1,6 @@
 'use client'
 
-import { Input } from '@/components/ui/form/input'
+import { AmountInput } from '@/components/ui/form/amount-input'
 import { Label } from '@/components/ui/form/label'
 import { FAQ } from '@/components/ui/faq'
 import { RealEstateValues } from '@/store/modules/realEstate'
@@ -13,7 +13,7 @@ export interface PropertyForSaleTabProps {
   currency: string
   onValueChange: (
     fieldId: keyof RealEstateValues,
-    event: React.ChangeEvent<HTMLInputElement>
+    amount: number
   ) => void
   onToggleChange: (
     fieldId: keyof RealEstateValues,
@@ -70,14 +70,11 @@ export function PropertyForSaleTab({
                 <div className="absolute inset-y-0 left-3 flex items-center">
                   <span className="text-sm font-medium text-gray-900 mr-1">{currency}</span>
                 </div>
-                <Input
+                <AmountInput
                   id="property_for_sale_value"
-                  type="text"
-                  inputMode="decimal"
-                  pattern="[\d+\-*/.() ]*"
                   className="pl-16 text-sm bg-white"
-                  value={values.property_for_sale_value || ''}
-                  onChange={(e) => onValueChange('property_for_sale_value', e)}
+                  value={values.property_for_sale_value || 0}
+                  onAmount={amount => onValueChange('property_for_sale_value', amount)}
                   placeholder="Enter current market value"
                   error={errors.property_for_sale_value}
                 />
