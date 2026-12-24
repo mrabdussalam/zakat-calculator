@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { AmountInput } from '@/components/ui/form/amount-input'
 import { RadioGroup, RadioGroupCard } from '@/components/ui/form/radio-group'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { InfoIcon } from '@/components/ui/icons'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { CalculatorSummary } from '@/components/ui/calculator-summary'
@@ -194,7 +195,7 @@ export function RetirementCalculator({ currency, onCalculatorChange, onOpenSumma
         <FAQ
           title="Retirement Accounts"
           description="Determine if your retirement funds are accessible and calculate Zakat accordingly."
-          topic="retirement"
+          items={ASSET_FAQS.retirement}
           defaultOpen={false}
         />
       </div>

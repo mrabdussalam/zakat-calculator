@@ -4,6 +4,7 @@
 
 - Real Estate fields and Active Trading's manual price now use the shared amount input. Before, a pasted `1,000` was read as 1, a typed decimal point was dropped (`1500.75` became 150075) and `$1,000` was ignored while the old value stayed in the totals.
 - Amounts follow the selected language. In Russian, thousands are grouped with spaces and a comma is the decimal mark (`1 000,50`, `1,5`), and a trailing currency sign is accepted (`1 000 ₽`). In English, `1,500` stays 1500, spaced thousands (`1 000`) and `1 000,50` are also accepted, and ambiguous forms such as `1 000,000` are rejected with a message.
+- Help is back to the earlier design: the original questions and answers, and the Sources pill with source icons and the Amazon guide. The AI question box, its `/api/assistant` endpoint and the `META_API_KEY` and `ZAKAT_AI_ENABLED` settings are removed for now, and the privacy and analytics text no longer mentions AI.
 
 ## 2026-12-21 · Calculator corrections and contextual Help
 

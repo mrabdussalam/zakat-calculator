@@ -33,6 +33,7 @@ import {
 import { cn } from '@/lib/utils'
 import { StockValues, StockHolding } from '@/lib/assets/stocks'
 import { FAQ } from '@/components/ui/faq'
+import { ASSET_FAQS } from '@/config/faqs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RefreshIcon } from '@/components/ui/icons/refresh'
 
@@ -187,7 +188,7 @@ export function ActiveTradingTab({
           <FAQ
             title="Active Trading"
             description="Enter details for stocks that you actively trade (buy and sell frequently for profit)."
-            topic="active"
+            items={ASSET_FAQS.stocks.active}
             defaultOpen={false}
           />
         </div>
