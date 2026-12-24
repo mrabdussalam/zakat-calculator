@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/form/input'
 import { AmountInput } from '@/components/ui/form/amount-input'
+import { QuantityInput } from '@/components/ui/form/quantity-input'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { readQuantity } from '@/lib/amount'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import { Check, ChevronDown, Search, Trash2 } from 'lucide-react'
@@ -75,7 +77,7 @@ function formatSharesAndPrice(shares: number | undefined, price: number | undefi
 interface ActiveTradingTabProps {
   currency: string
   holdings: StockHolding[]
-  onAddStock: (e: React.FormEvent, manualPrice?: number) => Promise<void>
+  onAddStock: (e: React.FormEvent, shares: number, manualPrice?: number) => Promise<void>
   onRemoveStock: (symbol: string) => void
   onRefreshPrices: () => Promise<void>
   isLoading: boolean
@@ -109,6 +111,8 @@ export function ActiveTradingTab({
   const [searchResults, setSearchResults] = useState<StockSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [open, setOpen] = useState(false)
+  const { locale } = useLocale()
+  const shares = readQuantity(newShares, locale)
 
   const [search, setSearch] = useState('')
   useEffect(() => {
@@ -163,10 +167,11 @@ export function ActiveTradingTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (shares.message) return
     if (manualPrice > 0) {
-      await onAddStock(e, manualPrice)
+      await onAddStock(e, shares.amount, manualPrice)
     } else {
-      await onAddStock(e)
+      await onAddStock(e, shares.amount)
     }
     setManualPrice(0)
   }
@@ -297,14 +302,11 @@ export function ActiveTradingTab({
             </div>
             <div className="space-y-2">
               <Label htmlFor="shares"># of Shares</Label>
-              <Input
+              <QuantityInput
                 id="shares"
                 ref={sharesInputRef}
-                type="number"
-                min="0"
-                step="any"
                 value={newShares}
-                onChange={e => setNewShares(e.target.value)}
+                onText={setNewShares}
                 placeholder="Enter amount"
               />
             </div>
@@ -338,7 +340,7 @@ export function ActiveTradingTab({
 
           <Button 
             type="submit" 
-            disabled={isLoading || !newTicker || !newShares || Boolean(error && !manualPrice)}
+            disabled={isLoading || !newTicker || !newShares || Boolean(shares.message) || Boolean(error && !manualPrice)}
             className="w-full"
           >
             {isLoading ? 'Adding...' : 'Add Stock'}

@@ -19,6 +19,12 @@ test.each(sourceFiles(calculators))('%s does not parse typed amounts with parseF
   expect(readFileSync(file, 'utf8')).not.toMatch(/parseFloat\(/)
 })
 
+// Browsers drop the comma in a number box before the app sees the text, so
+// "0,5" BTC became 5 and "1,5" shares became 15.
+test.each(sourceFiles(calculators))('%s has no type="number" box', file => {
+  expect(readFileSync(file, 'utf8')).not.toMatch(/type=\{?["']number["']/)
+})
+
 test.each([
   ['250,000.50', 250000.5],
   ['1500.75', 1500.75],

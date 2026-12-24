@@ -233,7 +233,7 @@ export function StockCalculator({
   }, [stockValues, stockPrices, stockHawlMet, stockAsset, onUpdateValues, currency])
 
   // Add new stock holding
-  const handleAddStock = async (e: React.FormEvent, manualPrice?: number) => {
+  const handleAddStock = async (e: React.FormEvent, shares: number, manualPrice?: number) => {
     if (!stockAsset) return
 
     e.preventDefault()
@@ -242,7 +242,7 @@ export function StockCalculator({
 
     try {
       // Pass currency when adding stock
-      await addActiveStock(newTicker, Number(newShares), manualPrice, currency)
+      await addActiveStock(newTicker, shares, manualPrice, currency)
 
       // Clear form
       setNewTicker('')

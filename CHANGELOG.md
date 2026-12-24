@@ -1,5 +1,10 @@
 # Change log
 
+## 2026-12-24 · Crypto quantities and share counts
+
+- The crypto Quantity and Active Trading share boxes now follow the same number rules as Cash. Before, the browser dropped a comma from these boxes, so `0,5` BTC was added as 5 and `1,5` shares as 15. In Russian, `0,5` and `1,5` are now read as decimals. In English they show a message and can't be added, while `0.5`, `1,000`, `1,00,000` and long fractions such as `0.00000001` are accepted.
+- In every English amount field, a group can no longer start with 0. `0,125` was read as 125 and now shows a message.
+
 ## 2026-12-24 · Summary, section switching and price sources
 
 - The summary shows the zakatable amount under Total Assets, and phones show it for each category and the total (#27).

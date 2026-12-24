@@ -6,6 +6,7 @@ const SPACES = ' \u00A0\u202F'
 // threes with one kind of separator. English: commas or spaces, decimal point
 // (a decimal comma is accepted only after space groups, as in "1 000,50").
 // English also reads South Asian lakh and crore commas, as in "1,00,000".
+// A group never starts with 0, so an English "0,125" is rejected, not read as 125.
 // Russian: spaces only, and a decimal point or comma ("1 000,50", "1,5").
 function readNumber(text: string, decimalComma: boolean): { value: number, length: number } | null {
   const whole = /^\d+/.exec(text)?.[0]
@@ -14,11 +15,11 @@ function readNumber(text: string, decimalComma: boolean): { value: number, lengt
     return fraction ? { value: Number('0.' + fraction.slice(1)), length: fraction.length } : null
   }
   // Lakh grouping: pairs of digits, then a final group of three.
-  const lakh = decimalComma ? undefined : /^\d{1,2}(?:,\d{2})+,\d{3}(?!\d)/.exec(text)?.[0]
+  const lakh = decimalComma ? undefined : /^(?!0)\d{1,2}(?:,\d{2})+,\d{3}(?!\d)/.exec(text)?.[0]
   let digits = lakh?.replaceAll(',', '') ?? whole
   let i = (lakh ?? whole).length
   let separator = lakh ? ',' : undefined
-  if (!lakh && whole.length <= 3) {
+  if (!lakh && whole.length <= 3 && whole[0] !== '0') {
     while (true) {
       const char = text[i]
       const allowed = separator ? char === separator : SPACES.includes(char) || (char === ',' && !decimalComma)
@@ -42,7 +43,10 @@ function readNumber(text: string, decimalComma: boolean): { value: number, lengt
 }
 
 // locale 'ru' reads a comma as the decimal mark, so "1,5" is 1.5.
-export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'money', locale = 'en'): number {
+// Only money may carry a currency sign.
+export type AmountKind = 'money' | 'weight' | 'quantity'
+
+export function evaluateExpression(input: string, kind: AmountKind = 'money', locale = 'en'): number {
   const source = input.trim()
   if (!source) return 0
   const invalid = 'Enter a number or use +, −, ×, ÷ and parentheses.'
@@ -109,4 +113,14 @@ export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'mo
   if (peek()) throw new Error(invalid)
   if (result < 0) throw new Error('Enter a non-negative value.')
   return result
+}
+
+// Read a coin or share quantity as typed. A quantity that can't be read has a
+// message and no amount, so it can't be added by mistake.
+export function readQuantity(text: string, locale = 'en'): { amount: number, message: string } {
+  try {
+    return { amount: evaluateExpression(text, 'quantity', locale), message: '' }
+  } catch (error) {
+    return { amount: 0, message: error instanceof Error ? error.message : 'Check this value.' }
+  }
 }

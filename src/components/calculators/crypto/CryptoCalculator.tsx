@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form/input'
+import { QuantityInput } from '@/components/ui/form/quantity-input'
 import { Label } from '@/components/ui/label'
 import { useZakatStore } from '@/store/zakatStore'
 import { CryptoHolding } from '@/store/types'
@@ -20,6 +21,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CalculatorProps } from '@/types/calculator'
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useCalculatorReset } from '@/hooks/useCalculatorReset'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { readQuantity } from '@/lib/amount'
 
 export function CryptoCalculator({
   currency,
@@ -47,6 +50,8 @@ export function CryptoCalculator({
 
   const [newSymbol, setNewSymbol] = useState('')
   const [newQuantity, setNewQuantity] = useState('')
+  const { locale } = useLocale()
+  const quantity = readQuantity(newQuantity, locale)
   const [error, setError] = useState<string | null>(null)
 
   // Post-hydration initialization
@@ -86,11 +91,11 @@ export function CryptoCalculator({
   // Handle adding new coin
   const handleAddCoin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newSymbol || !newQuantity) return
+    if (!newSymbol || !newQuantity || quantity.message) return
 
     try {
       setError(null)
-      await addCoin(newSymbol, Number(newQuantity), currency)
+      await addCoin(newSymbol, quantity.amount, currency)
 
       // Clear form
       setNewSymbol('')
@@ -239,13 +244,10 @@ export function CryptoCalculator({
           </div>
           <div className="space-y-2">
             <Label htmlFor="quantity">Quantity</Label>
-            <Input
+            <QuantityInput
               id="quantity"
-              type="number"
-              step="any"
-              min="0"
               value={newQuantity}
-              onChange={e => setNewQuantity(e.target.value)}
+              onText={setNewQuantity}
               placeholder="Enter amount"
             />
           </div>
@@ -259,7 +261,7 @@ export function CryptoCalculator({
 
         <Button
           type="submit"
-          disabled={isLoading || !newSymbol || !newQuantity}
+          disabled={isLoading || !newSymbol || !newQuantity || Boolean(quantity.message)}
           className="w-full"
         >
           {isLoading ? (
