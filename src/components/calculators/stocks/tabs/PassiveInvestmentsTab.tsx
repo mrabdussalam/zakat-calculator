@@ -12,6 +12,7 @@
 'use client'
 
 import { Input } from '@/components/ui/form/input'
+import { useLocale } from '@/i18n/LocaleProvider'
 import { Label } from '@/components/ui/label'
 import { InfoIcon } from '@/components/ui/icons'
 import {
@@ -269,6 +270,7 @@ export function PassiveInvestmentsTab({
   updatePassiveInvestments,
   passiveInvestments
 }: PassiveInvestmentsTabProps) {
+  const { locale } = useLocale()
   // Add state validation on initialization with error logging
   const validatedState = useMemo(() => {
     try {
@@ -424,7 +426,7 @@ export function PassiveInvestmentsTab({
 
     let value = 0
     try {
-      value = evaluateExpression(inputValue)
+      value = evaluateExpression(inputValue, 'money', locale)
       const error = validateNumericInput(value, MAX_PRICE_VALUE)
       if (inputValue && error) throw new Error(error)
       setErrors(prev => prev.filter(e => e.field !== fieldId))
@@ -438,7 +440,7 @@ export function PassiveInvestmentsTab({
     } else {
       onValueChange(fieldId, { target: { value: String(value) } } as React.ChangeEvent<HTMLInputElement>)
     }
-  }, [onValueChange, validateNumericInput])
+  }, [onValueChange, validateNumericInput, locale])
 
   // Debounced update function
   const debouncedUpdate = useMemo(
