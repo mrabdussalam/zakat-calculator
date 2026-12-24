@@ -33,10 +33,13 @@ export function evaluateExpression(input: string, kind: 'money' | 'weight' = 'mo
       pos++
       peek()
     }
-    const match = /^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)/.exec(source.slice(pos))
+    // Thousands may be grouped with commas or with spaces (including the
+    // no-break spaces many locales print), one separator per number and
+    // always in groups of three, so "1 000" is 1000 but "1 2" is rejected.
+    const match = /^(?:(?:\d{1,3}([,\u0020\u00A0\u202F])\d{3}(?:\1\d{3})*|\d+)(?:\.\d*)?|\.\d+)/.exec(source.slice(pos))
     if (!match) throw new Error(invalid)
     pos += match[0].length
-    return checked(Number(match[0].replace(/,/g, '')))
+    return checked(Number(match[0].replace(/[,\u0020\u00A0\u202F]/g, '')))
   }
   function product(): number {
     let value = factor()
