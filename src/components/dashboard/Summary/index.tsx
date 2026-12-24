@@ -103,6 +103,8 @@ export function Summary({ currency }: { currency: string }) {
           currency={currency}
         />
 
+        <p className="text-xs text-gray-500">{t('hawlAssumption')}</p>
+
         <NisabStatus
           noQualifyingBalance={noQualifyingBalance}
           nisabStatus={nisabStatus}

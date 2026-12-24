@@ -103,6 +103,7 @@
     "zakatDue": "Zakat Due",
     "belowNisab": "No Zakat due (Below Nisab or no zakatable assets)",
     "eligibleAssets": "2.5% of eligible assets",
+    "hawlAssumption": "This assumes a full lunar year (Hawl) has passed on everything you entered. Leave out any amount that isn’t due yet.",
     "nisabStatus": "Nisab Status",
     "meetsNisab": "Meets Nisab",
     "belowNisabStatus": "Below Nisab",
