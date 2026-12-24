@@ -1,5 +1,13 @@
 # Change log
 
+## 2026-12-24 · Summary, section switching and price sources
+
+- The summary shows the zakatable amount under Total Assets, and phones show it for each category and the total (#27).
+- Choosing another section replaces the form together with its heading. The new form no longer waits for the old one to animate out (#35).
+- The summary states that the total assumes a full lunar year (Hawl) has passed on the amounts entered (#37).
+- German (Xetra) listings from the backup stock search are recognised (#21).
+- `XNO` is priced as Nano instead of Xeno Token (#41).
+
 ## 2026-12-24 · Real Estate amounts and Russian number formats
 
 - Real Estate fields and Active Trading's manual price now use the shared amount input. Before, a pasted `1,000` was read as 1, a typed decimal point was dropped (`1500.75` became 150075) and `$1,000` was ignored while the old value stayed in the totals.
