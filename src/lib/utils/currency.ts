@@ -153,3 +153,17 @@ export const isValidCurrencyAmount = (value: number): boolean => {
     value >= 0 &&
     value <= Number.MAX_SAFE_INTEGER
 }
+
+/**
+ * Formats the price of one coin. Cheap coins need extra decimals; large prices need only two.
+ * This also hides floating-point noise such as 13400408.840000002.
+ */
+export function formatUnitPrice(price: number, currency: string): string {
+  const magnitude = price > 0 ? Math.floor(Math.log10(price)) : 0
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: Math.min(12, Math.max(2, 5 - magnitude))
+  }).format(price)
+}

@@ -6,6 +6,7 @@ import { GET as crypto } from '@/app/api/prices/crypto/route'
 import { FALLBACK_METAL_DATE } from '@/lib/constants/metals'
 import { FALLBACK_CRYPTO_DATES } from '@/lib/constants/crypto'
 import { clearStockPriceCache, getStockPrice } from '@/lib/api/stocks'
+import { formatUnitPrice } from '@/lib/utils/currency'
 import { useZakatStore } from '@/store/zakatStore'
 
 const initial = useZakatStore.getState()
@@ -159,7 +160,7 @@ test.each([
   const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response({ [id]: { usd: 1.01 } }))
   const result = await (await crypto(request('symbol=' + symbol))).json()
   expect(result).toMatchObject({ symbol, coinId: id, price: 1.01, source: 'coingecko' })
-  expect(String(fetch.mock.calls[0][0])).toContain('ids=' + id + '&')
+  expect(new URL(String(fetch.mock.calls[0][0])).searchParams.get('ids')!.split(',')).toContain(id)
   const repeated = await (await crypto(request('symbol=' + symbol))).json()
   expect(repeated.lastUpdated).toBe(result.lastUpdated)
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -208,9 +209,54 @@ test('explicit refresh bypasses the crypto quote cache and can use Coinbase for 
   await jest.isolateModulesAsync(async () => {
     const { GET } = await import('@/app/api/prices/crypto/route')
     expect((await (await GET(request('symbol=LTC'))).json()).price).toBe(40)
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
     expect(await (await GET(request('symbol=LTC&refresh=true'))).json()).toMatchObject({ source: 'coinbase', price: 42.2 })
     expect(fetch).toHaveBeenCalledTimes(3)
   })
+})
+
+test('one CoinGecko call prices a whole portfolio, including when it is refreshed', async () => {
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(() =>
+    response({ sui: { usd: 3.5 }, aave: { usd: 180 }, 'mantra-dao': { usd: 0.07 } }))
+  await jest.isolateModulesAsync(async () => {
+    const { GET } = await import('@/app/api/prices/crypto/route')
+    const price = async (query: string) => (await (await GET(request(query))).json()).price
+    expect(await price('symbol=SUI')).toBe(3.5)
+    expect(await price('symbol=AAVE')).toBe(180)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    // OM is outside the well-known list, so it needs one more call and joins later batches.
+    expect(await price('symbol=OM')).toBe(0.07)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
+    for (const symbol of ['SUI', 'AAVE', 'OM']) await price(`symbol=${symbol}&refresh=true`)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+})
+
+test('a CoinGecko rate limit pauses further calls and keeps the prices already fetched', async () => {
+  const start = Date.now()
+  const now = jest.spyOn(Date, 'now').mockReturnValue(start)
+  const fetch = jest.spyOn(global, 'fetch').mockImplementation(() => response({ sui: { usd: 3.5 } }))
+  await jest.isolateModulesAsync(async () => {
+    const { GET } = await import('@/app/api/prices/crypto/route')
+    await GET(request('symbol=SUI'))
+    now.mockReturnValue(start + 31_000)
+    fetch.mockImplementation(() => Promise.resolve(new Response(null, { status: 429 })))
+    for (let i = 0; i < 3; i++) {
+      expect(await (await GET(request('symbol=SUI'))).json()).toMatchObject({ price: 3.5, isFallback: true })
+    }
+    expect(fetch).toHaveBeenCalledTimes(2)
+    now.mockReturnValue(start + 92_000)
+    fetch.mockImplementation(() => response({ sui: { usd: 3.6 } }))
+    expect(await (await GET(request('symbol=SUI'))).json()).toMatchObject({ price: 3.6, isFallback: false })
+  })
+})
+
+test.each([
+  [13400408.840000002, '13,400,408.84'], [48353.171, '48,353.17'], [3.4561, '3.4561'],
+  [0.214019, '0.214019'], [0.1 + 0.2, '0.30'], [0.00000312, '0.00000312']
+])('shows the coin price %d as %s without floating-point noise', (price, text) => {
+  expect(formatUnitPrice(price, 'USD')).toBe('$' + text)
 })
 
 test('Xetra listings are searchable and priced in euros', async () => {

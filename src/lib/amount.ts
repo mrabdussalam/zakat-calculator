@@ -5,6 +5,7 @@ const SPACES = ' \u00A0\u202F'
 // Read one unsigned number at the start of text. Thousands are grouped in
 // threes with one kind of separator. English: commas or spaces, decimal point
 // (a decimal comma is accepted only after space groups, as in "1 000,50").
+// English also reads South Asian lakh and crore commas, as in "1,00,000".
 // Russian: spaces only, and a decimal point or comma ("1 000,50", "1,5").
 function readNumber(text: string, decimalComma: boolean): { value: number, length: number } | null {
   const whole = /^\d+/.exec(text)?.[0]
@@ -12,10 +13,12 @@ function readNumber(text: string, decimalComma: boolean): { value: number, lengt
     const fraction = (decimalComma ? /^[.,]\d+/ : /^\.\d+/).exec(text)?.[0]
     return fraction ? { value: Number('0.' + fraction.slice(1)), length: fraction.length } : null
   }
-  let digits = whole
-  let i = whole.length
-  let separator: string | undefined
-  if (whole.length <= 3) {
+  // Lakh grouping: pairs of digits, then a final group of three.
+  const lakh = decimalComma ? undefined : /^\d{1,2}(?:,\d{2})+,\d{3}(?!\d)/.exec(text)?.[0]
+  let digits = lakh?.replaceAll(',', '') ?? whole
+  let i = (lakh ?? whole).length
+  let separator = lakh ? ',' : undefined
+  if (!lakh && whole.length <= 3) {
     while (true) {
       const char = text[i]
       const allowed = separator ? char === separator : SPACES.includes(char) || (char === ',' && !decimalComma)
