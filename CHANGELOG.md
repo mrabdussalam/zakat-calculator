@@ -1,5 +1,11 @@
 # Change log
 
+## 2026-12-28 · Switching currency
+
+- Choosing another currency on the home page asks before clearing saved amounts, and Start Calculation keeps them when the currency is the same (#20).
+- The question also appears when amounts were added in another tab, and for a fund whose shares list was emptied. It has the size and wording style of the Reset dialog.
+- Dialogs keep their rounded corners on phones, and the broker list keeps a margin from the screen edges. Dialog buttons are 8px apart on every screen size. The confirm buttons use the destructive button style, whose red is darker so white text on it is easier to read.
+
 ## 2026-12-28 · Next.js 16
 
 - Next.js moves from 15.5 to 16.5, because security fixes for 15 end on 31 January 2027. `npm audit` goes from eight warnings, one of them high, to none.

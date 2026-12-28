@@ -21,6 +21,7 @@ export interface ZakatDataSnapshot {
     zakatable_value?: number
     total_dividend_earnings?: number
     fund_value?: number
+    passiveInvestments?: { marketValue?: number }
   }
   retirement?: {
     traditional_401k?: number
@@ -112,6 +113,7 @@ export function hasEnteredZakatData(state: ZakatDataSnapshot): boolean {
         stockValues.zakatable_value,
         stockValues.total_dividend_earnings,
         stockValues.fund_value,
+        stockValues.passiveInvestments?.marketValue,
       ]))
   ) {
     return true

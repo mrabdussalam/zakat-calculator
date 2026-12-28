@@ -34,7 +34,7 @@ export function BrokerInfo({
           "bg-white/80 border-white/20 shadow-lg",
           "backdrop-blur-md",
           "bg-gradient-to-b from-white/90 to-white/80",
-          "p-0 gap-0 max-w-[480px] w-full",
+          "p-0 gap-0 max-w-[480px] w-[calc(100%-2rem)]",
           "[&>button]:hidden", // Hide the default close button
           className
         )}
