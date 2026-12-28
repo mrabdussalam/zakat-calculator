@@ -7,6 +7,10 @@
 - Builds use Turbopack, so the custom webpack settings are gone. `src/middleware.ts` is now `src/proxy.ts` and still sends visitors to HTTPS. `npm run lint` runs ESLint directly, because `next lint` was removed.
 - The new React Hooks lint rules report 24 places in existing components. They show as warnings, and no component changed.
 
+## 2026-12-28 · Real Estate page
+
+- `/real-estate` now opens the dashboard. The old page on that address crashed because it kept updating itself in an endless loop. Nothing on the site linked to it, and the dashboard already has a Real Estate section.
+
 ## 2026-12-24 · Crypto quantities and share counts
 
 - The crypto Quantity and Active Trading share boxes now follow the same number rules as Cash. Before, the browser dropped a comma from these boxes, so `0,5` BTC was added as 5 and `1,5` shares as 15. In Russian, `0,5` and `1,5` are now read as decimals. In English they show a message and can't be added, while `0.5`, `1,000`, `1,00,000` and long fractions such as `0.00000001` are accepted.
