@@ -247,9 +247,9 @@ export default function DashboardPage() {
             <DialogTitle>{tc('resetTitle')}</DialogTitle>
             <DialogDescription>{tc('resetDescription')}</DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <DialogFooter>
             <DialogClose asChild><Button variant="outline">{tc('cancel')}</Button></DialogClose>
-            <Button className="bg-red-700 hover:bg-red-800" onClick={() => {
+            <Button variant="destructive" onClick={() => {
               if (handleReset()) setResetOpen(false)
             }}>{tc('resetConfirm')}</Button>
           </DialogFooter>

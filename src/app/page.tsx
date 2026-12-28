@@ -227,12 +227,12 @@ export default function HomePage() {
               {t('currencyChangeDescription', { from: switchLabels.from })}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline">{tc('cancel')}</Button>
             </DialogClose>
             <Button
-              className="bg-red-700 hover:bg-red-800"
+              variant="destructive"
               onClick={handleConfirmCurrencyChange}
             >
               {t('currencyChangeConfirm')}
