@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-// This middleware ensures all requests use HTTPS
-export function middleware(request: NextRequest) {
+// This proxy ensures all requests use HTTPS
+export function proxy(request: NextRequest) {
     // Check if the request is already using HTTPS
     const requestHeaders = new Headers(request.headers)
     const protocol = requestHeaders.get('x-forwarded-proto') || 'http'
@@ -25,7 +25,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
 }
 
-// Only run this middleware on specific paths
+// Only run this proxy on specific paths
 export const config = {
     matcher: [
         /*

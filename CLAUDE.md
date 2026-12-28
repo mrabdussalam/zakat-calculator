@@ -25,7 +25,7 @@
 ## 2. TECH STACK
 
 ### Core Framework & Runtime
-- **Next.js** 15.1.7 (React framework with App Router)
+- **Next.js** 16.5.3 (React framework with App Router)
 - **React** 19.0.0 (UI library)
 - **TypeScript** 5.x (Type-safe JavaScript)
 - **Node.js** (Runtime environment)
@@ -188,7 +188,7 @@
 │   │   ├── utils.ts
 │   │   └── [test files]
 │   │
-│   └── middleware.ts                 # Next.js middleware
+│   └── proxy.ts                      # Next.js proxy (formerly middleware)
 │
 ├── public/                           # Static assets
 ├── data/                             # Data files
@@ -534,7 +534,7 @@ npm run test:coverage     # Generate coverage report
   "dev": "next dev",                    // Start dev server (port 3000)
   "build": "next build",                // Build for production
   "start": "next start",                // Run production build
-  "lint": "next lint",                  // Run ESLint
+  "lint": "eslint src",                // Run ESLint
   "test": "jest",                       // Run test suite
   "test:watch": "jest --watch",         // Watch mode
   "test:coverage": "jest --coverage",   // Coverage report
