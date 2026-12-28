@@ -11,6 +11,19 @@ import { CurrencySelector } from "@/components/ui/CurrencySelector"
 import { useZakatStore } from "@/store/zakatStore"
 import { useTranslations } from 'next-intl'
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
+import {
+  resolveCurrencySelection,
+  shouldResetOnStartCalculation,
+} from "@/lib/utils/currencySwitch"
 
 const notoNaskhArabic = Noto_Naskh_Arabic({
   weight: ['400', '500', '600', '700'],
@@ -47,6 +60,8 @@ export default function HomePage() {
   const t = useTranslations('home')
   const tc = useTranslations('common')
   const [isLoading, setIsLoading] = useState(false)
+  const [pendingCurrency, setPendingCurrency] = useState<string | null>(null)
+  const [pendingStart, setPendingStart] = useState(false)
   // Initialize with saved currency from localStorage
   const [selectedCurrency, setSelectedCurrency] = useState(() => {
     try {
@@ -118,32 +133,103 @@ export default function HomePage() {
     }).format(amount)
   }
 
-  const handleStartCalculation = (e: React.MouseEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
+  const applyCurrencySelection = (value: string, shouldReset: boolean) => {
+    const previousCurrency = selectedCurrency
+    setSelectedCurrency(value)
+    localStorage.setItem('selected-currency', value)
 
-    // Get the CURRENT currency from localStorage (source of truth)
-    // Don't rely on state which may be stale
-    const currentCurrency = localStorage.getItem('selected-currency') || 'USD'
-    console.log('Starting calculation with currency:', currentCurrency)
-
-    // Get the zakatStore instance
-    const zakatStore = useZakatStore.getState()
-
-    // Perform a hard reset with the new currency
-    if (zakatStore && typeof zakatStore.resetWithCurrencyChange === 'function') {
-      console.log('Performing hard reset with currency change to:', currentCurrency)
-      zakatStore.resetWithCurrencyChange(currentCurrency)
+    if (shouldReset) {
+      const zakatStore = useZakatStore.getState()
+      if (zakatStore && typeof zakatStore.resetWithCurrencyChange === 'function') {
+        zakatStore.resetWithCurrencyChange(value)
+      }
+      return
     }
 
-    // Small delay to show loading state
+    window.dispatchEvent(
+      new CustomEvent('currency-changed', { detail: { from: previousCurrency, to: value } })
+    )
+  }
+
+  const navigateToDashboard = () => {
+    setIsLoading(true)
     setTimeout(() => {
       window.location.href = '/dashboard?t=' + Date.now()
     }, 800)
   }
 
+  const handleConfirmCurrencyChange = () => {
+    if (!pendingCurrency) return
+    const nextCurrency = pendingCurrency
+    const shouldStart = pendingStart
+    setPendingCurrency(null)
+    setPendingStart(false)
+    applyCurrencySelection(nextCurrency, true)
+    if (shouldStart) {
+      navigateToDashboard()
+    }
+  }
+
+  const handleStartCalculation = (e: React.MouseEvent) => {
+    e.preventDefault()
+
+    // Get the CURRENT currency from localStorage (source of truth)
+    // Don't rely on state which may be stale
+    const currentCurrency = localStorage.getItem('selected-currency') || 'USD'
+    const zakatStore = useZakatStore.getState()
+    const action = shouldResetOnStartCalculation({
+      storeCurrency: zakatStore.currency,
+      selectedCurrency: currentCurrency,
+      state: zakatStore,
+    })
+
+    if (action === 'confirm') {
+      setPendingCurrency(currentCurrency)
+      setPendingStart(true)
+      return
+    }
+
+    if (action === 'reset' && typeof zakatStore.resetWithCurrencyChange === 'function') {
+      zakatStore.resetWithCurrencyChange(currentCurrency)
+    }
+
+    navigateToDashboard()
+  }
+
   return (
     <div className="min-h-screen bg-white">
+      <Dialog
+        open={pendingCurrency !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingCurrency(null)
+            setPendingStart(false)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('currencyChangeTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('currencyChangeDescription', {
+                from: useZakatStore.getState().currency,
+                to: pendingCurrency ?? '',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild>
+              <Button variant="outline">{tc('cancel')}</Button>
+            </DialogClose>
+            <Button
+              className="bg-red-700 hover:bg-red-800"
+              onClick={handleConfirmCurrencyChange}
+            >
+              {t('currencyChangeConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         <motion.div
           className="max-w-xl mx-auto space-y-6"
@@ -190,9 +276,26 @@ export default function HomePage() {
             <CurrencySelector
               value={selectedCurrency}
               onValueChange={(value) => {
-                setSelectedCurrency(value)
-                localStorage.setItem('selected-currency', value)
-                window.dispatchEvent(new CustomEvent('currency-changed', { detail: { from: selectedCurrency, to: value } }))
+                const zakatStore = useZakatStore.getState()
+                const action = resolveCurrencySelection({
+                  currentCurrency: zakatStore.currency,
+                  nextCurrency: value,
+                  state: zakatStore,
+                })
+
+                if (action === 'unchanged') {
+                  setSelectedCurrency(value)
+                  localStorage.setItem('selected-currency', value)
+                  return
+                }
+
+                if (action === 'confirm') {
+                  setPendingCurrency(value)
+                  setPendingStart(false)
+                  return
+                }
+
+                applyCurrencySelection(value, false)
               }}
             />
 
