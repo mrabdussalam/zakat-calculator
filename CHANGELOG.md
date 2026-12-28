@@ -6,6 +6,13 @@
 - The question also appears when amounts were added in another tab, and for a fund whose shares list was emptied. It has the size and wording style of the Reset dialog.
 - Dialogs keep their rounded corners on phones, and the broker list keeps a margin from the screen edges. Dialog buttons are 8px apart on every screen size. The confirm buttons use the destructive button style, whose red is darker so white text on it is easier to read.
 
+## 2026-12-28 · Next.js 16
+
+- Next.js moves from 15.5 to 16.5, because security fixes for 15 end on 31 January 2027. `npm audit` goes from eight warnings, one of them high, to none.
+- Node.js 20.9 or later is now required. Next.js 16 supports Safari 16.4, Chrome 111, Edge 111, Firefox 111 and later.
+- Builds use Turbopack, so the custom webpack settings are gone. `src/middleware.ts` is now `src/proxy.ts` and still sends visitors to HTTPS. `npm run lint` runs ESLint directly, because `next lint` was removed.
+- The new React Hooks lint rules report 24 places in existing components. They show as warnings, and no component changed.
+
 ## 2026-12-24 · Crypto quantities and share counts
 
 - The crypto Quantity and Active Trading share boxes now follow the same number rules as Cash. Before, the browser dropped a comma from these boxes, so `0,5` BTC was added as 5 and `1,5` shares as 15. In Russian, `0,5` and `1,5` are now read as decimals. In English they show a message and can't be added, while `0.5`, `1,000`, `1,00,000` and long fractions such as `0.00000001` are accepted.
