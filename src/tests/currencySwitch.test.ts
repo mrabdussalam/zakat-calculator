@@ -105,6 +105,14 @@ describe('currency switching guards', () => {
       })
     ).toBe(true)
 
+    // Adding and removing a share sets market_value to 0 while the fund is still held
+    expect(
+      hasEnteredZakatData({
+        ...emptyState,
+        stockValues: { ...emptyState.stockValues, passiveInvestments: { marketValue: 1000 } },
+      })
+    ).toBe(true)
+
     expect(
       hasEnteredZakatData({
         ...emptyState,

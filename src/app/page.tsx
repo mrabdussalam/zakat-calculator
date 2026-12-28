@@ -62,6 +62,8 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(false)
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null)
   const [pendingStart, setPendingStart] = useState(false)
+  // Kept after the dialog closes so its text doesn't change while it fades out
+  const [switchLabels, setSwitchLabels] = useState({ from: '', to: '' })
   // Initialize with saved currency from localStorage
   const [selectedCurrency, setSelectedCurrency] = useState(() => {
     try {
@@ -133,6 +135,18 @@ export default function HomePage() {
     }).format(amount)
   }
 
+  // Read what is saved now: another tab may have added amounts since this page loaded
+  const readSavedStore = () => {
+    void useZakatStore.persist.rehydrate()
+    return useZakatStore.getState()
+  }
+
+  const askBeforeClearing = (from: string, to: string, startAfter: boolean) => {
+    setSwitchLabels({ from, to })
+    setPendingCurrency(to)
+    setPendingStart(startAfter)
+  }
+
   const applyCurrencySelection = (value: string, shouldReset: boolean) => {
     const previousCurrency = selectedCurrency
     setSelectedCurrency(value)
@@ -176,7 +190,7 @@ export default function HomePage() {
     // Get the CURRENT currency from localStorage (source of truth)
     // Don't rely on state which may be stale
     const currentCurrency = localStorage.getItem('selected-currency') || 'USD'
-    const zakatStore = useZakatStore.getState()
+    const zakatStore = readSavedStore()
     const action = shouldResetOnStartCalculation({
       storeCurrency: zakatStore.currency,
       selectedCurrency: currentCurrency,
@@ -184,8 +198,7 @@ export default function HomePage() {
     })
 
     if (action === 'confirm') {
-      setPendingCurrency(currentCurrency)
-      setPendingStart(true)
+      askBeforeClearing(zakatStore.currency, currentCurrency, true)
       return
     }
 
@@ -207,14 +220,11 @@ export default function HomePage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('currencyChangeTitle')}</DialogTitle>
+            <DialogTitle>{t('currencyChangeTitle', { to: switchLabels.to })}</DialogTitle>
             <DialogDescription>
-              {t('currencyChangeDescription', {
-                from: useZakatStore.getState().currency,
-                to: pendingCurrency ?? '',
-              })}
+              {t('currencyChangeDescription', { from: switchLabels.from })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -276,7 +286,7 @@ export default function HomePage() {
             <CurrencySelector
               value={selectedCurrency}
               onValueChange={(value) => {
-                const zakatStore = useZakatStore.getState()
+                const zakatStore = readSavedStore()
                 const action = resolveCurrencySelection({
                   currentCurrency: zakatStore.currency,
                   nextCurrency: value,
@@ -290,8 +300,7 @@ export default function HomePage() {
                 }
 
                 if (action === 'confirm') {
-                  setPendingCurrency(value)
-                  setPendingStart(false)
+                  askBeforeClearing(zakatStore.currency, value, false)
                   return
                 }
 

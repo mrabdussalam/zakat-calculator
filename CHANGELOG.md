@@ -1,5 +1,10 @@
 # Change log
 
+## 2026-12-28 · Switching currency
+
+- Choosing another currency on the home page asks before clearing saved amounts, and Start Calculation keeps them when the currency is the same (#20).
+- The question also appears when amounts were added in another tab, and for a fund whose shares list was emptied. It has the size and wording style of the Reset dialog.
+
 ## 2026-12-24 · Crypto quantities and share counts
 
 - The crypto Quantity and Active Trading share boxes now follow the same number rules as Cash. Before, the browser dropped a comma from these boxes, so `0,5` BTC was added as 5 and `1,5` shares as 15. In Russian, `0,5` and `1,5` are now read as decimals. In English they show a message and can't be added, while `0.5`, `1,000`, `1,00,000` and long fractions such as `0.00000001` are accepted.
