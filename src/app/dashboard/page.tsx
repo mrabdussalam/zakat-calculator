@@ -436,7 +436,7 @@ export default function DashboardPage() {
             <SidebarToggle
               isCollapsed={isCollapsed}
               onToggle={() => setIsCollapsed(!isCollapsed)}
-              className={isCollapsed ? "lg:top-16 lg:translate-x-0" : undefined}
+              className={isCollapsed ? "lg:top-16 lg:translate-x-0.5" : undefined}
             />
 
             <div className="h-full flex flex-col">

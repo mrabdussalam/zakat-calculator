@@ -33,7 +33,9 @@ export function SidebarHeader({ isCollapsed }: SidebarHeaderProps) {
             href="/"
             aria-label={tc('home')}
             className={cn(
-              "peer absolute left-4 top-[22px] z-10 hidden h-9 w-9 items-center justify-center rounded-full lg:flex",
+              "peer absolute z-10 hidden items-center justify-center rounded-lg lg:flex",
+              // Same box as the asset icons below, so they share one centre line
+              isCollapsed ? "left-5 top-6 h-8 w-8" : "left-9 top-5 h-10 w-10",
               "text-gray-600 hover:bg-gray-200 hover:text-gray-900",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400",
               "transition-all duration-200 ease-out",
@@ -47,7 +49,7 @@ export function SidebarHeader({ isCollapsed }: SidebarHeaderProps) {
               ]
             )}
           >
-            <HomeIcon size={20} />
+            <HomeIcon size={isCollapsed ? 18 : 20} />
           </Link>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={5}>{tc('home')}</TooltipContent>
@@ -59,7 +61,7 @@ export function SidebarHeader({ isCollapsed }: SidebarHeaderProps) {
         isCollapsed
           ? "opacity-0"
           : [
-            "lg:[@media(hover:none)]:left-14",
+            "lg:[@media(hover:none)]:left-20",
             "lg:[@media(hover:hover)]:delay-100",
             "lg:[@media(hover:hover)]:group-hover/sidebar:opacity-0",
             "lg:[@media(hover:hover)]:peer-focus-visible:opacity-0",
