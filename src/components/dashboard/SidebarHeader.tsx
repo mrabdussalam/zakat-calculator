@@ -33,23 +33,31 @@ export function SidebarHeader({ isCollapsed }: SidebarHeaderProps) {
             href="/"
             aria-label={tc('home')}
             className={cn(
-              "peer absolute z-10 hidden items-center justify-center rounded-lg lg:flex",
+              "peer group/home absolute z-10 hidden rounded-lg lg:block",
               // Same box as the asset icons below, so they share one centre line
               isCollapsed ? "left-5 top-6 h-8 w-8" : "left-9 top-5 h-10 w-10",
-              "text-gray-600 hover:bg-gray-200 hover:text-gray-900",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400",
-              "transition-all duration-200 ease-out",
-              !isCollapsed && [
-                "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:delay-100",
-                "[@media(hover:hover)]:group-hover/sidebar:opacity-100",
-                "[@media(hover:hover)]:focus-visible:opacity-100",
-                "[@media(hover:hover)]:motion-safe:translate-y-2",
-                "[@media(hover:hover)]:motion-safe:group-hover/sidebar:translate-y-0",
-                "[@media(hover:hover)]:motion-safe:focus-visible:translate-y-0",
-              ]
+              "transition-all duration-200",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
             )}
           >
-            <HomeIcon size={isCollapsed ? 18 : 20} />
+            {/* The delays keep the icon and the title from overlapping: one is gone before the other starts */}
+            <span className={cn(
+              "flex h-full w-full items-center justify-center rounded-lg",
+              "text-gray-600 group-hover/home:bg-gray-200 group-hover/home:text-gray-900",
+              !isCollapsed && [
+                "transition-[opacity,transform] duration-100 ease-out",
+                "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:delay-75",
+                "[@media(hover:hover)]:group-hover/sidebar:opacity-100",
+                "[@media(hover:hover)]:group-hover/sidebar:delay-200",
+                "[@media(hover:hover)]:group-focus-visible/home:opacity-100",
+                "[@media(hover:hover)]:group-focus-visible/home:delay-200",
+                "[@media(hover:hover)]:motion-safe:translate-y-2",
+                "[@media(hover:hover)]:motion-safe:group-hover/sidebar:translate-y-0",
+                "[@media(hover:hover)]:motion-safe:group-focus-visible/home:translate-y-0",
+              ]
+            )}>
+              <HomeIcon size={isCollapsed ? 18 : 20} />
+            </span>
           </Link>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={5}>{tc('home')}</TooltipContent>
@@ -57,12 +65,14 @@ export function SidebarHeader({ isCollapsed }: SidebarHeaderProps) {
 
       <h2 className={cn(
         "section-title absolute left-6 top-6 whitespace-nowrap",
-        "transition-all duration-200 ease-out",
+        "transition-[opacity,transform] duration-100 ease-out",
         isCollapsed
           ? "opacity-0"
           : [
             "lg:[@media(hover:none)]:left-20",
-            "lg:[@media(hover:hover)]:delay-100",
+            "lg:[@media(hover:hover)]:delay-200",
+            "lg:[@media(hover:hover)]:group-hover/sidebar:delay-75",
+            "lg:[@media(hover:hover)]:peer-focus-visible:delay-75",
             "lg:[@media(hover:hover)]:group-hover/sidebar:opacity-0",
             "lg:[@media(hover:hover)]:peer-focus-visible:opacity-0",
             "lg:[@media(hover:hover)]:motion-safe:group-hover/sidebar:-translate-y-2",
