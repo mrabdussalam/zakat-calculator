@@ -1,5 +1,10 @@
 # Change log
 
+## 2026-12-28 · Home link in the dashboard
+
+- Pointing anywhere in the asset sidebar fades out its "Assets" title and brings in a home icon. The asset list stays in place. Keyboard users get the same swap when they tab to the link.
+- Where nothing can hover, or there is no title to hide, the icon always shows: beside the title on large touch screens, above the arrow in the collapsed sidebar, and in the top bar below 1024px.
+
 ## 2026-12-28 · Switching currency
 
 - Choosing another currency on the home page asks before clearing saved amounts, and Start Calculation keeps them when the currency is the same (#20).

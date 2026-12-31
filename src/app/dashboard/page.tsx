@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { AssetList, ASSETS, Calculator, Summary } from '@/components/dashboard'
+import { SidebarHeader } from '@/components/dashboard/SidebarHeader'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -17,7 +18,7 @@ import { useDashboardCurrencyConversion } from '@/hooks/dashboard/useDashboardCu
 import { useStoreHydration } from '@/hooks/useStoreHydration'
 import { useDashboardState } from '@/hooks/dashboard/useDashboardState'
 import { FeedbackFormModal } from '@/components/ui/FeedbackFormModal'
-import { RefreshIcon } from '@/components/ui/icons'
+import { HomeIcon, RefreshIcon } from '@/components/ui/icons'
 import Link from 'next/link'
 import { trackEvent, AnalyticsEvents } from '@/lib/analytics'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
@@ -277,7 +278,8 @@ export default function DashboardPage() {
         >
           <div className="px-4 py-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              {/* From md up, the margin clears the sidebar's collapse button */}
+              <div className="flex items-center gap-1 md:ml-14">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -286,6 +288,11 @@ export default function DashboardPage() {
                 >
                   <Menu className="h-5 w-5" />
                   <span className="sr-only">{tc('openMenu')}</span>
+                </Button>
+                <Button asChild variant="ghost" size="icon" className="rounded-full">
+                  <Link href="/" aria-label={tc('home')}>
+                    <HomeIcon size={20} />
+                  </Link>
                 </Button>
               </div>
               <div className="flex items-center gap-2">
@@ -421,7 +428,7 @@ export default function DashboardPage() {
           <motion.div
             variants={innerVariants}
             className={cn(
-              "min-h-0 md:block hidden relative transition-all duration-200 bg-gray-50/80",
+              "group/sidebar min-h-0 md:block hidden relative transition-all duration-200 bg-gray-50/80",
               isCollapsed ? "w-[68px]" : "w-[280px]"
             )}
           >
@@ -429,20 +436,11 @@ export default function DashboardPage() {
             <SidebarToggle
               isCollapsed={isCollapsed}
               onToggle={() => setIsCollapsed(!isCollapsed)}
+              className={isCollapsed ? "lg:top-16 lg:translate-x-0.5" : undefined}
             />
 
             <div className="h-full flex flex-col">
-              <motion.div
-                variants={innerVariants}
-                className="p-6 flex-none"
-              >
-                <h2 className={cn(
-                  "section-title transition-opacity",
-                  isCollapsed ? "opacity-0" : "opacity-100"
-                )}>
-                  {t('assets')}
-                </h2>
-              </motion.div>
+              <SidebarHeader isCollapsed={isCollapsed} />
               <div className="flex-1 min-h-0">
                 <MotionScrollArea
                   variants={innerVariants}
